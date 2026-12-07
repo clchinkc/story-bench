@@ -140,6 +140,32 @@ def test_the_key_does_not_put_the_same_side_first_every_time():
     assert sides == {"base", "trained"}
 
 
+def test_the_A_side_carries_each_arm_the_same_number_of_times():
+    """The stratification, not the coin.
+
+    The 2026-11-15 sheet gave `base` the A side in 6 of 10 pairs while the reader chose A in 6 of
+    the 7 decisive ones, so arm preference and reading order were confounded and no arithmetic on
+    the result could separate them afterwards. A balanced assignment makes an always-A reader score
+    the two arms evenly — which is the negative control this test installs.
+    """
+    for seed in range(10):
+        _, record = build_pairs.build(items(), KEY, seed=str(seed))
+        arms = [entry["A_arm"] for entry in record["pairs"].values()]
+        assert arms.count("base") == arms.count("trained") == len(arms) // 2, (
+            f"seed {seed}: A carried {arms}"
+        )
+
+
+def test_an_always_A_reader_scores_the_two_arms_evenly():
+    """The readable consequence of the balance: position alone cannot produce a winner."""
+    _, record = build_pairs.build(items(), KEY, seed="test")
+    always_a = {pair_id: "a" for pair_id in record["pairs"]}
+    result = score_pairs.score(always_a, record)
+    assert result["decided"] == 2
+    assert result["base"] == result["trained"] == 1
+    assert result["p"] == 1.0
+
+
 def test_an_unmarked_pair_is_unrated_and_never_a_vote():
     choices = {"P1": "", "P2": "a"}
     _, record = build_pairs.build(items(), KEY, seed="test")
@@ -193,3 +219,48 @@ def test_a_fully_unmarked_sheet_says_so_instead_of_reporting_zero():
     _, record = build_pairs.build(items(), KEY, seed="test")
     rendered = score_pairs.render(score_pairs.score({"P1": "", "P2": ""}, record))
     assert "no result here" in rendered
+
+
+def test_the_scorer_reads_arm_names_from_the_key_rather_than_a_closed_enum():
+    """Round 2 compares two named checkpoints, not `base` with `trained`.
+
+    Arm names are data. A scorer that only knew the first sheet's two words would either refuse the
+    second sheet or — worse — invite relabelling `w1` as `base`, which is a claim about a file that
+    was not measured. Here the same choices are scored against both label sets and the arithmetic
+    has to be identical.
+    """
+    key = {
+        "pairs": {
+            "P1": {"A": "#1", "B": "#2", "A_arm": "v10", "B_arm": "w1"},
+            "P2": {"A": "#3", "B": "#4", "A_arm": "w1", "B_arm": "v10"},
+        }
+    }
+    result = score_pairs.score({"P1": "a", "P2": "b"}, key)
+    assert result["arms"] == ("v10", "w1")
+    assert result["v10"] == 2 and result["w1"] == 0
+    rendered = score_pairs.render(result)
+    assert "v10        2" in rendered
+    assert "w1         0" in rendered
+    # Two pairs cannot reach p<0.05; the labels must still be the key's, not the scorer's defaults.
+    assert "trained" not in rendered and "base" not in rendered
+
+
+def test_a_key_with_one_arm_is_refused():
+    key = {"pairs": {"P1": {"A": "#1", "B": "#2", "A_arm": "v10", "B_arm": "v10"}}}
+    with pytest.raises(score_pairs.SheetError, match="exactly two arms"):
+        score_pairs.score({"P1": "a"}, key)
+
+
+def test_e1_probe_reads_the_score_and_labels_the_instrument_defect():
+    """The probe may not be the place where a strict parser is quietly loosened.
+
+    `assessor.assess` refuses a reply whose band name disagrees with its score. The local judge answers
+    English band names to a Chinese prompt, so every E1 reply is refused — and that refusal is the defect
+    D002 already names, not something a probe should route around silently. The probe therefore reads the
+    score itself and records `label_ok` per call, so the result carries the violation count instead of
+    hiding it.
+    """
+    source = (ROOT / "scripts" / "e1_formula_probe.py").read_text(encoding="utf-8")
+    assert "label_ok" in source, "the probe must record whether the band label obeyed the protocol"
+    assert "instrument_defect" in source, "the result must carry the defect as data, not as a comment"
+    assert "assess(" not in source, "the probe must not call the strict path it cannot satisfy"

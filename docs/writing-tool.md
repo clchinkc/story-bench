@@ -80,8 +80,16 @@ every correction in the callout.
 | | |
 |---|---|
 | simplified characters in a generation | v1 52 % → v9 25 % → **v10 2 %** (0 of 12 on device) |
-| v10 vs v9, frozen 33, one pass | **32 better / 0 worse / 1 unchanged**, p ≈ 0 |
+| v10 vs v9, frozen 33, one pass | 32 better / 0 worse / 1 unchanged, p ≈ 0 — **the judge's preference, see below** |
 | v9 vs v1, frozen 33, one pass | 19 better / 12 worse, p = 0.28 |
+| the formula in v10 vs v9 vs the author | v10 64/99 · v9 0/99 · author 0/141 continuations — see § Open |
+
+**The 32-0-1 is downgraded to "the judge preferred v10", not "v10's prose is better".** v10 carries a
+fingerprint (指節泛白 / 磨著 / 洗不掉的痕 / 停住又放開) in 65 of 99 rollouts; v9 carries it in none; the
+author's own continuations carry it in none. `scripts/e1_formula_probe.py` measures what the judge pays for
+it: replacing the formula phrase with a same-job concrete detail, eight texts judged twice in one pass,
+**mean −21.6 points** (formula higher 6, plain higher 0, tied 2; length accounts for none of it, r = −0.12).
+The judge pays for the template, and the 32-0-1 is at least partly that payment.
 
 **Absolute craft scores are a property of the judge route, not of the prose.** The same 99 generations scored
 0.697 through OpenRouter and 0.283 through `api.deepseek.com` with an identical request body. Only paired
@@ -100,8 +108,30 @@ route.
 
 ## Open
 
-- **No human has read the drafts.** `📤-OUTPUT/blind-read-v10-2026-11-04.md` holds 20 unlabelled continuations
-  from v10 and the base model; the key is `bindings/blind-read/key-v10.json` in the 2026-11-04 capsule. Until
-  those are marked, every craft claim here is a judge's.
+- **A human has now read two paired rounds. Neither establishes a preference; the second is the one whose
+  design holds.** Round 1 (2026-11-15 sheet, `base` vs `trained`): base 5, trained 2, one tie, two
+  "neither", `p=0.45` — but the seed put `base` on the A side in 6 of 10 pairs while the owner chose A in
+  6 of the 7 decisive ones, so reading order and arm were confounded. Round 2 (2026-12-07,
+  `blind-read-pairs-v10-w1-2026-12-07.md`, v10 vs the `w1` checkpoint, ten unused held-out openings,
+  freshly sampled locally): **v10 0, w1 4, three ties, three "neither", `p=0.125`**. The assignment was
+  stratified there (A carried each arm exactly 5 of 10), so position cannot explain it — and with position
+  neutralised the lean *repeated, stronger*. Four decisive pairs prove nothing on their own; together the
+  two rounds say the same thing twice.
+- **The blind is threatened by a recognisable v10 signature, not by position.** Eight of v10's ten round-2
+  continuations share a formula (指節泛白 / 磨著 / 洗不掉的痕 / 停住又放開). A reader who notices it can tell
+  the arms apart without judging prose, which turns a preference test into a recognition test. Fix the
+  formula (decoding penalty, or a corpus that does not teach it) before trusting any further pair result.
+- **`w1`'s identity is unproven, and round 2 must be read accordingly.** `qwen35-4b-w1-Q4_K_M.gguf` carries
+  no metadata naming its run, and no file in this repository or the vault names it. Its file name and its
+  mtime (2026-11-01 14:42) match the W1 stage-B run recorded in
+  `🧭-GROUND-TRUTH/2026-10-30-story-rl-end-to-end/outputs/dissolved/w1-stageb/RESULTS.md` (2026-11-01
+  13:43–13:46), **but a behavioural probe does not reproduce that run's signature** — stage-B's trained
+  policy names the attribute and collapses length, and this checkpoint does neither (39 words, prose-shaped,
+  near-identical to the base model on the same English prompt). So it is either a different checkpoint or a
+  stage-B artefact whose behaviour does not survive quantisation. **Round 2 compared v10 with an
+  unidentified checkpoint**; the arms are named by file in the key for exactly that reason.
+- **The true base is loadable, and an earlier note here said otherwise.** `Qwen3.5-4B-Q4_K_M.gguf` loads and
+  serves; the failure recorded on 2026-12-07 came from starting two servers at once, not from the file.
+  A base comparison is therefore possible without re-fetching anything.
 - **The context axis is unmeasured.** The skill sends 600 characters; the model trained on openings averaging
   42. A 10-task probe found −0.014 and could not resolve an effect at that power. Not "no effect".

@@ -104,13 +104,65 @@ SHEET_HEADER = (
 )
 
 
+def _arm_names(pairs, key) -> tuple[str, str]:
+    """The key's two arm names, in the order they are first seen.
+
+    They are data, not an enum: round 1 compared `base` with `trained`, round 2 two named
+    checkpoints. Hard-coding the first pair of words here would have made the second sheet
+    unbuildable, or worse, invited relabelling one checkpoint as `base`.
+    """
+    names: list[str] = []
+    for _, numbers in pairs:
+        for number in numbers:
+            arm = key[f"#{number}"]["arm"]
+            if arm not in names:
+                names.append(arm)
+    if len(names) != 2:
+        raise SheetError(f"a paired read compares exactly two arms; the key names {names}")
+    return names[0], names[1]
+
+
+def _assignment(pairs, key, rng: random.Random) -> list[tuple[int, int]]:
+    """Order each pair's two items, with `A` carrying each arm the same number of times.
+
+    A free coin per pair is not the same design: over the 2026-11-15 sheet it put `base` on the
+    A side in **6 of 10** pairs, and the reader then chose A in **6 of the 7** decisive pairs. The
+    arm comparison and a position preference were confounded, and no arithmetic on the result can
+    separate them after the fact.
+
+    So the coin is stratified instead: the per-arm quota is fixed before any pair is placed, and the
+    seed only decides *which* pairs carry which quota. With an even number of pairs each arm sits on
+    A exactly half the time, so a reader who always picks A splits the two arms evenly and the sign
+    test measures preference rather than reading order.
+    """
+    first_arm, second_arm = _arm_names(pairs, key)
+    slot_arms = [first_arm] * (len(pairs) // 2) + [second_arm] * (len(pairs) // 2)
+    if len(pairs) % 2:  # an odd pair count cannot be balanced; the extra slot goes to whichever arm the seed picks
+        slot_arms.append(rng.choice([first_arm, second_arm]))
+    rng.shuffle(slot_arms)
+
+    order = list(range(len(pairs)))
+    rng.shuffle(order)
+    slots = slot_arms
+
+    placement: dict[int, tuple[str, str]] = {}
+    for position, pair_index in enumerate(order):
+        want = slots[position]
+        numbers = pairs[pair_index][1]
+        a_item = next((n for n in numbers if key[f"#{n}"]["arm"] == want), None)
+        if a_item is None:
+            raise SheetError(f"pair {numbers} has no '{want}' item; the key and the sheet disagree")
+        b_item = numbers[1] if numbers[0] == a_item else numbers[0]
+        placement[pair_index] = (a_item, b_item)
+    return [placement[index] for index in range(len(pairs))]
+
+
 def build(items, key, seed: str) -> tuple[str, dict]:
     pairs = group_pairs(items, key)
     rng = random.Random(seed)
     lines = list(SHEET_HEADER)
     record: dict[str, dict[str, str]] = {}
-    for index, (opening, numbers) in enumerate(pairs, start=1):
-        first, second = (numbers[0], numbers[1]) if rng.random() < 0.5 else (numbers[1], numbers[0])
+    for index, ((opening, _), (first, second)) in enumerate(zip(pairs, _assignment(pairs, key, rng)), start=1):
         pair_id = f"P{index}"
         record[pair_id] = {
             "A": f"#{first}",

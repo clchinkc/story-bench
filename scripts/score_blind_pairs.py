@@ -1,4 +1,4 @@
-"""Score the paired blind read: did the trained model win more pairs than the base one?
+"""Score the paired blind read: which arm won the pairs, and is the split beyond chance?
 
 Ten pairs, one choice each, key held apart. Because the pairs are matched on opening, the comparison
 is a sign test over the pairs that expressed a preference — not the unpaired table the flat sheet
@@ -64,18 +64,40 @@ def classify(word: str) -> str:
     return "invalid"
 
 
-def sign_test(trained: int, base: int) -> float:
+def sign_test(first: int, second: int) -> float:
     """Two-sided exact binomial on the pairs that expressed a preference."""
-    n = trained + base
+    n = first + second
     if n == 0:
         return 1.0
-    tail = sum(comb(n, i) for i in range(0, min(trained, base) + 1))
+    tail = sum(comb(n, i) for i in range(0, min(first, second) + 1))
     return min(1.0, 2 * tail / 2**n)
+
+
+def _arms(key: dict) -> tuple[str, str]:
+    """The key's two arm names, in a stable order.
+
+    They are data, not a closed enum: round 1 compared `base` with `trained`, round 2 compares two
+    named checkpoints (`v10` with `w1`), and a scorer that only knew the first pair of words would
+    have forced a wrong label onto the second sheet — which is how a "base model" claim gets made
+    about a file that is not the base.
+    """
+    names: list[str] = []
+    for entry in key.get("pairs", {}).values():
+        for side in ("A_arm", "B_arm"):
+            arm = entry.get(side)
+            if not arm:
+                raise SheetError(f"a pair has no {side}")
+            if arm not in names:
+                names.append(arm)
+    if len(names) != 2:
+        raise SheetError(f"a paired read compares exactly two arms; the key names {names}")
+    return names[0], names[1]
 
 
 def score(choices: dict[str, str], key: dict) -> dict:
     pairs = key.get("pairs", {})
-    counts = {"trained": 0, "base": 0, "tie": 0, "neither": 0, "unrated": 0, "invalid": 0}
+    arms = _arms(key)
+    counts = {**{arm: 0 for arm in arms}, "tie": 0, "neither": 0, "unrated": 0, "invalid": 0}
     counted = 0
     for pair_id, entry in pairs.items():
         if pair_id not in choices:
@@ -84,7 +106,7 @@ def score(choices: dict[str, str], key: dict) -> dict:
         counted += 1
         if verdict in {"A", "B"}:
             arm = entry[f"{verdict}_arm"]
-            if arm not in {"trained", "base"}:
+            if arm not in arms:
                 raise SheetError(f"{pair_id}: unknown arm {arm!r} in the key")
             counts[arm] += 1
         else:
@@ -94,16 +116,18 @@ def score(choices: dict[str, str], key: dict) -> dict:
     if extra:
         raise SheetError(f"the sheet has pairs the key does not: {sorted(extra)}")
 
-    p = sign_test(counts["trained"], counts["base"])
-    decided = counts["trained"] + counts["base"]
-    return {**counts, "pairs": counted, "decided": decided, "p": p}
+    first, second = arms
+    p = sign_test(counts[first], counts[second])
+    decided = counts[first] + counts[second]
+    return {**counts, "arms": arms, "pairs": counted, "decided": decided, "p": p}
 
 
 def render(result: dict) -> str:
+    first, second = result["arms"]
     lines = [
         f"pairs      {result['pairs']}",
-        f"trained    {result['trained']}",
-        f"base       {result['base']}",
+        f"{first:<10s} {result[first]}",
+        f"{second:<10s} {result[second]}",
         f"tie        {result['tie']}",
         f"neither    {result['neither']}",
         f"unrated    {result['unrated']}",
@@ -121,7 +145,7 @@ def render(result: dict) -> str:
         f"sign test  n={result['decided']} p={result['p']:.4f} (two-sided, ties and 'neither' excluded)",
     ]
     if result["p"] < 0.05:
-        winner = "trained" if result["trained"] > result["base"] else "base"
+        winner = first if result[first] > result[second] else second
         lines.append(f"verdict    {winner} preferred at p<0.05")
     else:
         lines.append("verdict    no detectable preference at this n")
