@@ -70,6 +70,15 @@ class EvaluationRecord:
     error: str | None = None
 
 
+# THE LEGACY REFUSAL, SAID ONCE. Twelve stubs raised the same sentence spelled out in
+# full, so a change to the remedy had to be made twelve times, and the tests that pin it
+# could only match the whole string. One constant is what makes the sentence a fact.
+LEGACY_DISABLED = (
+    "Legacy mutation/cache/ranking disabled; "
+    "use explicit assignment manifest and append-only records"
+)
+
+
 class ResultsDatabase:
     """
     JSON-based results database for the benchmark.
@@ -131,7 +140,7 @@ class ResultsDatabase:
         return self._empty_db()
 
     def _save(self, *args, **kwargs):
-        raise ValueError("Legacy mutation/cache/ranking disabled; use explicit assignment manifest and append-only records")
+        raise ValueError(LEGACY_DISABLED)
 
     def _update_metadata(self):
         """Keep the recorded spend as-is here; the measurement report computes its own ledger."""
@@ -146,16 +155,16 @@ class ResultsDatabase:
     # =========== Query Methods ===========
 
     def get_existing_generations(self, *args, **kwargs):
-        raise ValueError("Legacy mutation/cache/ranking disabled; use explicit assignment manifest and append-only records")
+        raise ValueError(LEGACY_DISABLED)
 
     def get_existing_evaluations(self, *args, **kwargs):
-        raise ValueError("Legacy mutation/cache/ranking disabled; use explicit assignment manifest and append-only records")
+        raise ValueError(LEGACY_DISABLED)
 
     def get_missing_generations(self, *args, **kwargs):
-        raise ValueError("Legacy mutation/cache/ranking disabled; use explicit assignment manifest and append-only records")
+        raise ValueError(LEGACY_DISABLED)
 
     def get_missing_evaluations(self, *args, **kwargs):
-        raise ValueError("Legacy mutation/cache/ranking disabled; use explicit assignment manifest and append-only records")
+        raise ValueError(LEGACY_DISABLED)
 
     def get_generation(self, task_id, model, sample=0, *, condition, assignment_manifest):
         # A lookup is a cache hit only against the complete current manifest.
@@ -247,10 +256,10 @@ class ResultsDatabase:
             raise
 
     def remove_failed_generations(self, *args, **kwargs):
-        raise ValueError("Legacy mutation/cache/ranking disabled; use explicit assignment manifest and append-only records")
+        raise ValueError(LEGACY_DISABLED)
 
     def remove_failed_evaluations(self, *args, **kwargs):
-        raise ValueError("Legacy mutation/cache/ranking disabled; use explicit assignment manifest and append-only records")
+        raise ValueError(LEGACY_DISABLED)
 
     def add_generations_batch(self, records):
         for record in records:
@@ -263,10 +272,10 @@ class ResultsDatabase:
     # =========== Analysis Methods ===========
 
     def get_aggregated_score(self, *args, **kwargs):
-        raise ValueError("Legacy mutation/cache/ranking disabled; use explicit assignment manifest and append-only records")
+        raise ValueError(LEGACY_DISABLED)
 
     def get_score_breakdown(self, *args, **kwargs):
-        raise ValueError("Legacy mutation/cache/ranking disabled; use explicit assignment manifest and append-only records")
+        raise ValueError(LEGACY_DISABLED)
 
     def get_results_summary(self, assignment_manifest=None):
         """Fixed-assignment offline projection; legacy success-only ranking is disabled."""
@@ -277,10 +286,10 @@ class ResultsDatabase:
         return "# Measurement report (unvalidated diagnostics)\n\n" + json.dumps(report, ensure_ascii=False, indent=2) + "\n"
 
     def get_task_analysis(self, *args, **kwargs):
-        raise ValueError("Legacy mutation/cache/ranking disabled; use explicit assignment manifest and append-only records")
+        raise ValueError(LEGACY_DISABLED)
 
     def generate_task_analysis_md(self, *args, **kwargs):
-        raise ValueError("Legacy mutation/cache/ranking disabled; use explicit assignment manifest and append-only records")
+        raise ValueError(LEGACY_DISABLED)
 
     def print_status(self):
         print(json.dumps({"protocol": self._data.get("protocol", "legacy-unqualified"),
@@ -289,7 +298,7 @@ class ResultsDatabase:
                           "measurement": "Explicit repaired assignment manifest required"}, indent=2))
 
     def rebuild_from_yaml(self, *args, **kwargs):
-        raise ValueError("Legacy mutation/cache/ranking disabled; use explicit assignment manifest and append-only records")
+        raise ValueError(LEGACY_DISABLED)
 
 
 # =========== Helper Functions ===========

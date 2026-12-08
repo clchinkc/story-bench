@@ -16,17 +16,10 @@ flags say so in `--help`. This docstring keeps no second list.
 import argparse
 import sys
 from pathlib import Path
+from typing import NoReturn
 
 # Add src to path
 sys.path.insert(0, str(Path(__file__).parent / "src"))
-
-
-# Default evaluator models
-DEFAULT_EVAL_MODELS = [
-    "anthropic/claude-haiku-4.5",
-    "openai/gpt-5-mini",
-    "google/gemini-2.5-flash",
-]
 
 
 def cmd_compare(args):
@@ -88,110 +81,50 @@ def cmd_status(args):
 
 
 def cmd_leaderboard(args):
-    """Print the measurement report and save it to results/LEADERBOARD.md."""
-    from results_db import ResultsDatabase
+    """Print the measurement report. Disabled: a report needs an assignment manifest.
 
-    db = ResultsDatabase()
-    leaderboard = db.generate_leaderboard_md()
-    print(leaderboard)
+    It used to build a store with no manifest and then die inside `project_report`,
+    which refuses without one — the same announce-then-refuse shape the four legacy
+    verbs had. `--offline-report` is the verb that carries a manifest.
+    """
+    raise ValueError(
+        "--leaderboard has no way to receive an assignment manifest, and a report "
+        "cannot be produced without one. Use --offline-report MANIFEST --records FILE."
+    )
 
-    # Also save to file
-    output_path = Path("results/LEADERBOARD.md")
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    with open(output_path, "w") as f:
-        f.write(leaderboard)
-    print(f"\nSaved to: {output_path}")
+
+def _refuse_legacy() -> NoReturn:
+    """A verb whose store path is disabled refuses before it does anything.
+
+    Each of these verbs used to run most of its body and then die inside a store
+    method that raises, so every line after that call was unreachable — 75 lines of
+    code that looked live and could not execute. Moving the refusal to the top is
+    what makes the body honest; the store methods stay as the second line of defence
+    for a programmatic caller.
+    """
+    from results_db import LEGACY_DISABLED
+
+    raise ValueError(LEGACY_DISABLED)
 
 
 def cmd_rebuild_db(args):
-    """Rebuild JSON database from YAML files (currently raises: legacy rebuild is disabled)."""
-    from results_db import ResultsDatabase
-
-    print("Rebuilding database from YAML files...")
-    db = ResultsDatabase()
-    gen_count, eval_count = db.rebuild_from_yaml()
-    print(f"Loaded {gen_count} generations and {eval_count} evaluations")
-    db.print_status()
+    """Rebuild the JSON database from YAML files. Disabled: refuses immediately."""
+    _refuse_legacy()
 
 
 def cmd_task_analysis(args):
-    """Generate and display task analysis (currently raises: legacy task analysis is disabled)."""
-    from results_db import ResultsDatabase
-
-    db = ResultsDatabase()
-    analysis = db.generate_task_analysis_md()
-    print(analysis)
-
-    # Also save to file
-    output_path = Path("results/TASK_ANALYSIS.md")
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    with open(output_path, "w") as f:
-        f.write(analysis)
-    print(f"\nSaved to: {output_path}")
+    """Print the task analysis. Disabled: refuses immediately."""
+    _refuse_legacy()
 
 
 def cmd_clean_failed(args):
-    """Remove failed generations and evaluations to allow retry (currently raises: legacy cleanup is disabled)."""
-    from results_db import ResultsDatabase
-
-    db = ResultsDatabase()
-    model = (
-        args.clean_model if hasattr(args, "clean_model") and args.clean_model else None
-    )
-
-    if model:
-        print(f"Cleaning failed records for model: {model}")
-    else:
-        print("Cleaning all failed records")
-
-    gen_removed = db.remove_failed_generations(model)
-    eval_removed = db.remove_failed_evaluations(model)
-
-    print(f"Removed {gen_removed} failed generation(s)")
-    print(f"Removed {eval_removed} failed evaluation(s)")
-
-    if gen_removed > 0 or eval_removed > 0:
-        print("\nUpdated status:")
-        db.print_status()
+    """Remove failed generations and evaluations. Disabled: refuses immediately."""
+    _refuse_legacy()
 
 
 def cmd_list_missing(args):
-    """List missing generations and evaluations for given models (currently raises: legacy missing-work queries are disabled)."""
-    from results_db import ResultsDatabase
-    from utils import load_all_tasks
-
-    db = ResultsDatabase()
-    tasks = load_all_tasks()
-    task_ids = [t["task_id"] for t in tasks]
-
-    gen_models = args.gen_models
-    eval_models = args.eval_models or DEFAULT_EVAL_MODELS
-
-    print(f"\nGeneration models: {gen_models}")
-    print(f"Evaluator models: {eval_models}")
-    print(f"Tasks in dataset: {len(task_ids)}")
-
-    missing_gens = db.get_missing_generations(task_ids, gen_models)
-    missing_evals = db.get_missing_evaluations(gen_models, eval_models)
-
-    print(f"\nMissing generations: {len(missing_gens)}")
-    if missing_gens and args.verbose:
-        for task_id, model in missing_gens[:10]:
-            print(f"  - {task_id} / {model}")
-        if len(missing_gens) > 10:
-            print(f"  ... and {len(missing_gens) - 10} more")
-
-    print(f"\nMissing evaluations: {len(missing_evals)}")
-    if missing_evals and args.verbose:
-        for task_id, gen_model, eval_model in missing_evals[:10]:
-            print(f"  - {task_id} / {gen_model} (eval: {eval_model})")
-        if len(missing_evals) > 10:
-            print(f"  ... and {len(missing_evals) - 10} more")
-
-    # Cost estimate
-    est_gen_cost = len(missing_gens) * 0.001  # ~$0.001 per generation avg
-    est_eval_cost = len(missing_evals) * 0.0007  # ~$0.0007 per evaluation
-    print(f"\nEstimated cost: ${est_gen_cost + est_eval_cost:.4f}")
+    """List missing generations and evaluations. Disabled: refuses immediately."""
+    _refuse_legacy()
 
 
 def main():
@@ -205,7 +138,8 @@ Examples (the repo runs on uv; a bare interpreter does not resolve the lock):
   uv run --no-sync python run.py --compare results_A.json results_B.json
   uv run --no-sync python run.py --offline-report manifest.json --records records.json
 
-Verbs marked (disabled; raises) refuse with a one-line reason. That is intended,
+Verbs marked (disabled; raises) refuse with a one-line reason; --eval-model was removed
+because evaluation is disabled and no verb consumed it. That is intended,
 not a crash: the live provider, evaluator and legacy mutation paths are gated
 until the W3 ledger and W3b2 routes are qualified.
         """,
@@ -261,14 +195,6 @@ until the W3 ledger and W3b2 routes are qualified.
         dest="gen_models",
         metavar="MODEL",
         help="Model(s) to generate stories with (disabled; paid dispatch raises)",
-    )
-    parser.add_argument(
-        "--eval-model",
-        "-e",
-        nargs="+",
-        dest="eval_models",
-        metavar="MODEL",
-        help=f"Model(s) to evaluate with (default: {DEFAULT_EVAL_MODELS})",
     )
 
     args = parser.parse_args()

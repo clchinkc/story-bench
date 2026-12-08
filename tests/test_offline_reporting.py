@@ -111,11 +111,78 @@ def test_failed_evaluation_preserves_billed_attempt_cli(fixture_records, tmp_pat
     assert model["research_evaluation_cost"]["attempts"] == 1
 
 
-def test_no_legacy_cli_mutation_or_rank(tmp_path):
-    for option in ["--leaderboard", "--rebuild-db", "--clean-failed", "--task-analysis", "--gen-model"]:
-        args = [sys.executable, "run.py", option] + (["fake"] if option == "--gen-model" else [])
-        result = subprocess.run(args, capture_output=True, text=True)
-        assert result.returncode != 0
+LEGACY_REFUSAL = (
+    "Legacy mutation/cache/ranking disabled; "
+    "use explicit assignment manifest and append-only records"
+)
+
+
+def _run(argv: list[str]) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        [sys.executable, "run.py", *argv], capture_output=True, text=True
+    )
+
+
+def test_a_disabled_verb_refuses_with_its_reason_and_says_nothing_first():
+    """A refusal is one sentence on stderr, and nothing on stdout.
+
+    MEASURED 2026-12-08 when the refusal renderer landed: two of these verbs printed
+    "Rebuilding database from YAML files..." and "Cleaning all failed records" BEFORE
+    the store raised, so the operator read an announcement of work that then refused.
+    The old version of this test only asserted `returncode != 0`, which every one of
+    those shapes satisfies — a green test over a broken contract.
+    """
+    for argv in (
+        ["--rebuild-db"],
+        ["--task-analysis"],
+        ["--clean-failed"],
+        ["--list-missing", "a-model"],
+    ):
+        result = _run(argv)
+        assert result.returncode == 2, (argv, result.returncode)
+        assert result.stdout == "", (argv, result.stdout)
+        assert LEGACY_REFUSAL in result.stderr, (argv, result.stderr)
+        assert "Traceback" not in result.stderr, (argv, result.stderr)
+
+
+def test_paid_dispatch_refuses_before_any_provider_call():
+    """`--gen-model` is the arm that would spend money; it must refuse first.
+
+    Its reason is not the legacy one: the two gates are different facts (a disabled
+    store path versus an unqualified paid route), and collapsing them into one message
+    would tell the operator to fix the wrong thing.
+    """
+    result = _run(["--gen-model", "some/model"])
+
+    assert result.returncode == 2
+    assert result.stdout == ""
+    assert "Paid dispatch disabled" in result.stderr
+    assert LEGACY_REFUSAL not in result.stderr
+
+
+def test_leaderboard_refuses_by_naming_the_verb_that_can_answer():
+    """`--leaderboard` has no way to receive a manifest, so it must say where to get one.
+
+    A refusal that only says "not available" leaves the operator to guess. This one
+    names \`--offline-report\` and the argument it needs.
+    """
+    result = _run(["--leaderboard"])
+
+    assert result.returncode == 2
+    assert result.stdout == ""
+    assert "--offline-report" in result.stderr
+    assert LEGACY_REFUSAL not in result.stderr
+
+
+def test_the_enabled_verbs_still_work():
+    """The negative control: a suite of refusals proves nothing if everything refuses."""
+    status = _run(["--status"])
+    assert status.returncode == 0
+    assert "evaluation_rows" in status.stdout
+
+    no_args = _run([])
+    assert no_args.returncode == 0
+    assert "usage:" in no_args.stdout.lower() or "usage:" in no_args.stdout
 
 
 def test_native_reference_does_not_invent_resolved_success(fixture_records):
