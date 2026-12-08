@@ -472,29 +472,65 @@ def _criterion(value, path, judged_material):
             )
 
 
-def _auxiliary(key, value, path):
+def _auxiliary(key, value, path, judged_material=None):
     if key == "evidence":
-        if not isinstance(value, str) or not value.strip():
-            _refuse(path, "non-empty evidence text required")
+        # The floor and the membership check are the criterion's, not an extra: auxiliary
+        # evidence is still evidence, and "a" occurs in any English sentence.
+        if not isinstance(value, str) or len(value.strip()) < MIN_EVIDENCE_CHARS:
+            _refuse(path, f"non-empty evidence text of at least {MIN_EVIDENCE_CHARS} characters required")
+        if isinstance(judged_material, str) and judged_material and value.strip() not in judged_material:
+            _refuse(path, f"auxiliary evidence does not occur in the judged material: {value[:60]!r}")
     elif key in {"word_count_valid", "model_said_no_revision"}:
         if type(value) is not bool:
             _refuse(path, "must be boolean")
     elif key in {"failed_constraints", "failed_items"}:
-        if not isinstance(value, list) or any(not isinstance(item, str) or not item for item in value):
+        if not isinstance(value, list):
             _refuse(path, "malformed finding collection")
+        for index, item in enumerate(value):
+            if not isinstance(item, str) or len(item.strip()) < MIN_EVIDENCE_CHARS:
+                _refuse(
+                    f"{path}[{index}]",
+                    f"a finding must be text of at least {MIN_EVIDENCE_CHARS} characters",
+                )
     elif type(value) is not int or value < 0:
         _refuse(path, "nonnegative integer count required")
 
 
-def _declared_schema(row, assigned, path):
+def _declared_schema(row, assigned, path, manifest_supplied):
     """The task type and subtype the row is graded under.
 
     A row may name them, but it may not contradict the manifest it was assigned from:
     a beat_revision/flawed assignment graded as no_flaw needs four criteria instead of
     seven, which is schema shopping around exactly the missing-field defect R04 records.
+    A supplied manifest that names no assignment for this row is a miss, and a miss is where
+    shopping lives; a caller that supplies none is not checked here, because it has nothing to
+    check against and `assignment_manifest=None` is the documented shape for a direct call.
     """
-    assigned_type = (assigned or {}).get("task_type")
-    assigned_subtype = (assigned or {}).get("subtype")
+    if assigned is None:
+        if manifest_supplied:
+            _refuse(
+                f"{path}.task_type",
+                "no assignment for this task_hash in the supplied manifest; a row may not grade "
+                "itself under a schema of its choosing",
+            )
+        return _row_schema(row, path)
+    task_type, subtype = _reconcile(row, assigned, path)
+    return task_type, subtype
+
+
+def _row_schema(row, path):
+    """The schema a row declares when there is no assignment to check it against."""
+    task_type = row.get("task_type")
+    subtype = row.get("subtype")
+    if not isinstance(task_type, str) or not task_type:
+        _refuse(f"{path}.task_type", "explicit task type required to select the declared criterion schema")
+    return task_type, subtype
+
+
+def _reconcile(row, declared, path):
+    """The row's schema, refused where it contradicts the assignment it was given."""
+    assigned_type = declared.get("task_type")
+    assigned_subtype = declared.get("subtype")
     task_type = row.get("task_type") or assigned_type
     subtype = row["subtype"] if "subtype" in row else assigned_subtype
     if assigned_type and task_type and task_type != assigned_type:
@@ -556,7 +592,12 @@ def validate_evaluation_row(row, *, path="evaluations[0]", assignment_manifest=N
     if judged_material is None and isinstance(row.get("context_parts"), dict):
         judged_material = row["context_parts"].get("output")
     assigned = task if task is not None else _assigned_task(row, assignment_manifest)
-    task_type, subtype = _declared_schema(row, assigned, path)
+    task_type, subtype = _declared_schema(
+        row,
+        assigned,
+        path,
+        task is None and assignment_manifest is not None,
+    )
 
     if results is not None:
         if not isinstance(results, dict) or not results:
@@ -586,7 +627,7 @@ def validate_evaluation_row(row, *, path="evaluations[0]", assignment_manifest=N
                 else:
                     _score(value, field)
             else:
-                _auxiliary(key, value, field)
+                _auxiliary(key, value, field, judged_material)
         for count, total in COUNT_PAIRS:
             if count in auxiliary and (count in results or total in results):
                 if count not in results or total not in results:
@@ -599,4 +640,3 @@ def validate_evaluation_row(row, *, path="evaluations[0]", assignment_manifest=N
         _score(row["final_score"], f"{path}.final_score")
 
     return row if not legacy else {**row, "legacy": True}
-

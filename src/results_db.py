@@ -226,15 +226,20 @@ class ResultsDatabase:
         evaluation rows here is the write-side equivalent of a type-checked boundary, and it
         costs nothing extra because `_data` is already in memory.
         """
-        pool_has_repaired = bool(self.assignment_manifest) or any(
-            row.get("protocol") == PROTOCOL for row in self._data["evaluations"]
-        )
-        for index, row in enumerate(self._data["evaluations"]):
+        # Only rows carrying this protocol are held to it. Re-validating the historical
+        # corpus against the current manifest refuses 2586 of 2586 rows and makes the file
+        # unwritable — a guard that cannot be satisfied is not a guard, it is an outage.
+        rows = [
+            (index, row)
+            for index, row in enumerate(self._data["evaluations"])
+            if row.get("protocol") == PROTOCOL
+        ]
+        for index, row in rows:
             validate_evaluation_row(
                 row,
                 path=f"evaluations[{index}]",
                 assignment_manifest=self.assignment_manifest,
-                pool_has_repaired=pool_has_repaired,
+                pool_has_repaired=True,
             )
         self._data["last_updated"] = datetime.now().isoformat()
         self._update_metadata()

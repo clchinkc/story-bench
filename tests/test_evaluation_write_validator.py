@@ -314,13 +314,47 @@ def test_a_one_character_span_is_not_evidence():
     with pytest.raises(ValueError, match="shorter than 8 characters"):
         validate_evaluation_row(row, judged_material=MATERIAL)
 
+
 def test_the_save_path_itself_refuses_a_row_appended_behind_the_writer(tmp_path):
     """The validator guarded a method; this proves it now guards the file too."""
     db_path = tmp_path / "benchmark_results.json"
-    db = ResultsDatabase(db_path, assignment_manifest={"task_hash": digest(TASK), "tasks": {}})
-    db._data["evaluations"].append({"record_id": "bypass", "protocol": "junk"})
+    db = ResultsDatabase(db_path)
+    # A row carrying this protocol but no manifest hash: the shape `add_record` refuses,
+    # appended behind it. A historical row (any other protocol) is not held to this contract,
+    # because 2586 of them exist and re-validating them made the file unwritable.
+    db._data["evaluations"].append({"record_id": "bypass", "protocol": PROTOCOL})
 
     with pytest.raises(ValueError, match=r"evaluations\[0\]\.task_hash"):
         db._save_unlocked()
 
     assert not db_path.exists()
+
+def test_auxiliary_evidence_obeys_the_same_floor_and_membership():
+    """Auxiliary evidence is still evidence; 'x' is not a finding."""
+    row = _judged(evidence="not a substring of the material at all")
+
+    with pytest.raises(ValueError, match="auxiliary evidence does not occur"):
+        validate_evaluation_row(row, judged_material=MATERIAL)
+
+
+def test_a_one_character_finding_is_refused():
+    """`failed_constraints` belongs to constrained_continuation, so the row carries its schema."""
+    results = {
+        key: 0.5
+        for key in (
+            "beats_score",
+            "must_include_score",
+            "must_not_score",
+            "tone_score",
+            "ending_score",
+        )
+    }
+    results["failed_constraints"] = ["x"]
+    row = _row(
+        task_type="constrained_continuation",
+        subtype="default",
+        llm_results=results,
+    )
+
+    with pytest.raises(ValueError, match="a finding must be text of at least 8 characters"):
+        validate_evaluation_row(row, judged_material=MATERIAL)
