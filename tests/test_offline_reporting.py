@@ -126,13 +126,35 @@ def test_native_reference_does_not_invent_resolved_success(fixture_records):
     assert all(row["resolved"] is None for row in report["rows"])
 
 
+def committed_blobs(root: Path, paths: list[str]) -> dict[str, bytes]:
+    """The bytes `HEAD` holds for each path — what the disposition actually measured."""
+    request = "".join(f"HEAD:{p}\n" for p in paths).encode()
+    result = subprocess.run(["git", "cat-file", "--batch"], cwd=root, input=request,
+                            capture_output=True, check=True)
+    blobs: dict[str, bytes] = {}
+    stream = result.stdout
+    offset = 0
+    for p in paths:
+        header_end = stream.index(b"\n", offset)
+        header = stream[offset:header_end].split()
+        if len(header) < 3 or header[1] == b"missing":
+            raise AssertionError(f"HEAD has no blob for {p}")
+        size = int(header[2])
+        start = header_end + 1
+        blobs[p] = stream[start:start + size]
+        offset = start + size + 1
+    return blobs
+
+
 def test_historical_disposition_exact_row_ids_hashes_dates_and_conflicts():
     root = Path(__file__).resolve().parents[1]
     disposition = json.loads((root / "results/analysis/measurement-repair-v1/disposition.json").read_text())
     original = json.loads((root / "results/benchmark_results.json").read_text())
     assert len(disposition["raw_files"]) == 3468
+    paths = [raw["path"] for raw in disposition["raw_files"]]
+    blobs = committed_blobs(root, paths)
     for raw in disposition["raw_files"]:
-        assert hashlib.sha256((root / raw["path"]).read_bytes()).hexdigest() == raw["sha256"]
+        assert hashlib.sha256(blobs[raw["path"]]).hexdigest() == raw["sha256"]
     expected = {(kind, index) for kind in ["generations", "evaluations"] for index in range(len(original[kind]))}
     actual = [(row["kind"], row["row_index"]) for row in disposition["rows"]]
     assert len(actual) == len(set(actual)) and set(actual) == expected

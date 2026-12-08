@@ -116,6 +116,12 @@ inside one pass are portable; no score in this repository may be compared with o
 
 ## Open
 
+- **The judge prefers v10 and its owner does not.** On the authority route v10 beats v9 32-0-1
+  (`p = 4.7e-10`); on a blind read of ten pairs the owner preferred `w1` over v10 four times and v10
+  never. These are different questions — prose against a fixed earlier checkpoint, versus two arms posed
+  side by side — and both readings are correct about what they measured. They point opposite ways about
+  whether v10 is the model to ship, and the human reading is the one that decides. Nothing in this
+  document should be read as overruling it.
 - **A human has now read two paired rounds. Neither establishes a preference; the second is the one whose
   design holds.** Round 1 (2026-11-15 sheet, `base` vs `trained`): base 5, trained 2, one tie, two
   "neither", `p=0.45` — but the seed put `base` on the A side in 6 of 10 pairs while the owner chose A in
@@ -125,12 +131,18 @@ inside one pass are portable; no score in this repository may be compared with o
   stratified there (A carried each arm exactly 5 of 10), so position cannot explain it — and with position
   neutralised the lean *repeated, stronger*. Four decisive pairs prove nothing on their own; together the
   two rounds say the same thing twice.
+- **The E1 substitution probe is demoted, and its number no longer supports a claim about the reward.**
+  `scripts/e1_formula_probe.py` swaps each formula phrase for a twin the same agent wrote, and the judge
+  prefers the formula by ~10 points on the authority route. But the twins test the judge against one
+  agent's idea of the same narrative job, not against the model's own text. The within-model comparison
+  (`v10_subsets.py --keep only` vs `--keep free`) is over v10's own rollouts, and it finds no advantage
+  (7 up / 10 down, p = 0.63). The probe still prices a phrase with the sentence held constant, which is
+  worth knowing; it does not say what the reward buys.
 - **The blind is threatened by a recognisable v10 signature, not by position.** Eight of v10's ten round-2
   continuations share a formula (指節泛白 / 磨著 / 洗不掉的痕 / 停住又放開). A reader who notices it can tell
   the arms apart without judging prose, which turns a preference test into a recognition test. The
-  builder now refuses a pair whose two sides differ in that signature (`formula_signature`, D012); the
-  formula itself is still unfixed, so a *symmetric* pair of formula texts remains uninformative rather
-  than misleading.
+  builder refuses a pair whose two sides differ in that signature (`formula.py`, D012); the formula itself
+  is still unfixed, so a *symmetric* pair of formula texts remains uninformative rather than misleading.
 - **`w1` is named "W1 Final" and still does not behave like stage-B.** The GGUF header carries
   `general.name = "W1 Final"` (an earlier note here said it carried no name at all — that was wrong), and
   the file name and mtime (2026-11-01 14:42) match the W1 stage-B run recorded in

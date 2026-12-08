@@ -29,6 +29,8 @@ import re
 import sys
 from pathlib import Path
 
+from formula import signature
+
 ITEM = re.compile(r"^## #(\d+)\s*$", re.MULTILINE)
 OPENING = re.compile(r"^\*opening:\*\s*(.*)$", re.MULTILINE)
 VERDICT = re.compile(r"^verdict:.*$", re.IGNORECASE | re.MULTILINE)
@@ -157,16 +159,9 @@ def _assignment(pairs, key, rng: random.Random) -> list[tuple[int, int]]:
     return [placement[index] for index in range(len(pairs))]
 
 
-# The v10 formula, named once. This is not a style judgement: it is the fingerprint that let a reader
-# identify an arm without judging any prose. Eight of v10's ten round-2 continuations carried it and the
-# other arm carried it zero times, so the pair announced its own answer. A pair whose two sides differ in
-# this signature is a recognition test wearing a preference test's clothes, and it is refused.
-FORMULA_MARKERS = ("指節", "泛白", "洗不掉", "白痕", "磨著", "磨得", "停住", "無意識")
-
-
-def formula_signature(text: str) -> tuple[str, ...]:
-    """Which formula markers a continuation carries — an arm fingerprint, not a quality score."""
-    return tuple(marker for marker in FORMULA_MARKERS if marker in text)
+# The fingerprint is defined in `formula.py` because the rollout analysis splits on the same set. A pair
+# whose two sides differ in it is a recognition test wearing a preference test's clothes, and it is
+# refused rather than emitted.
 
 
 def build(items, key, seed: str) -> tuple[str, dict]:
@@ -176,7 +171,7 @@ def build(items, key, seed: str) -> tuple[str, dict]:
     record: dict[str, dict[str, str]] = {}
     for index, ((opening, _), (first, second)) in enumerate(zip(pairs, _assignment(pairs, key, rng)), start=1):
         pair_id = f"P{index}"
-        left, right = formula_signature(items[first][1]), formula_signature(items[second][1])
+        left, right = signature(items[first][1]), signature(items[second][1])
         if left != right:
             raise SheetError(
                 f"pair {first}/{second} carries the formula on one side only ({left} vs {right}); "

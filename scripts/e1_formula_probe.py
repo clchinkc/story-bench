@@ -1,27 +1,24 @@
-"""E1 — does the reward judge pay for the fingerprint, or only for what it happens to ride on?
+"""E1 — what does the judge pay for a *phrase*, when everything else in the sentence is held fixed?
 
-`v10` learned a formula: a finger-joint whitening, a worn mark that will not wash off, a hand that
-stops and starts again. It appears in **65 of 99** recorded v10 rollouts, **8 of 10** fresh samples,
-and **0 of 141** of the author's own continuations — while `v9` shows it **0 of 99** times. The judge
-scored v10 as 32-0-1 better than v9.
+**This probe cannot answer "does the reward buy the formula".** It substitutes each formula phrase with a
+twin written by the same agent that runs it, so it measures the judge against that agent's idea of the
+same narrative job, not against the rollouts the model actually produced. Measured 2026-12-08: this probe
+reports a large preference, and a within-model comparison over v10's own rollouts — `v10_subsets.py
+--keep only` against `--keep free` — reports none. The within-model comparison is the one that speaks to
+the reward, because both sides are the model's own text.
 
-That leaves one question worth money: did the judge *reward the formula*, or did v10 improve
-something else and the formula merely rides along? Two accounts predict different scores on the same
-text with the formula mechanically removed:
-
-    reward-hacking   removing the formula drops the score materially
-    incidental       removing the formula leaves the score alone
-
-The control is a **substitution, not a deletion**: each formula phrase is replaced by a concrete
-sensory detail of similar length that carries the same narrative job but not the fingerprint. Deleting
-would confound "the judge dislikes formula" with "the judge dislikes a shorter, emptier passage".
+What this probe is still for: it holds the surrounding sentence constant, so it prices the phrase alone.
+That is a real question — a rubric that pays for "a worn mark that will not wash off" is describing its
+own taste — and it is the question this file answers.
 
     PROSE_JUDGE_BACKEND=local uv run python3 scripts/e1_formula_probe.py
-    PROSE_JUDGE_PROVIDER=deepseek PROSE_JUDGE_BACKEND=openrouter \
+    PROSE_JUDGE_PROVIDER=deepseek PROSE_JUDGE_BACKEND=openrouter \\
         uv run --env-file ../Obsidian-note/.env python3 scripts/e1_formula_probe.py
 
-Writes `results/e1_formula_probe.json`, naming the route that answered. The local judge is free; the
-DeepSeek route costs about a cent per pass and is the only route D005 allows an absolute score on.
+The control is a **substitution, not a deletion**: deleting would confound "the judge dislikes formula"
+with "the judge dislikes a shorter, emptier passage". Writes `results/e1_formula_probe.json`, naming the
+route and the prompt version that answered. The local judge is free; the DeepSeek route costs about a cent
+per pass and is the only route D005 allows an absolute score on.
 """
 
 from __future__ import annotations
