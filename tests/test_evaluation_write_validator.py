@@ -13,6 +13,7 @@ from measurement_contract import PROTOCOL, digest, validate_evaluation_row
 from results_db import ResultsDatabase
 
 MATERIAL = "Maya discovers the photograph. EARLY CAUSE END."
+_PROSE = "the photograph is discovered"
 TASK = {"task_id": "easy", "task_type": "theory_conversion", "subtype": "default"}
 WEIGHTS = ("beats_score", "preservation_score", "structural_accuracy_score", "tone_score")
 
@@ -308,37 +309,97 @@ def test_a_row_without_judgments_is_refused():
 
 def test_a_one_character_span_is_not_evidence():
     row = _judged(
-        beats_score={"verdict": "satisfied", "rationale": "x", "evidence": ["a"]},
+        beats_score={"verdict": "satisfied", "rationale": _PROSE, "evidence": ["a"]},
     )
 
     with pytest.raises(ValueError, match="shorter than 8 characters"):
         validate_evaluation_row(row, judged_material=MATERIAL)
 
 
-def test_the_save_path_itself_refuses_a_row_appended_behind_the_writer(tmp_path):
-    """The validator guarded a method; this proves it now guards the file too."""
+def test_a_one_character_rationale_is_refused():
+    """A rationale is the reason; "x" is not a reason."""
+    row = _judged(
+        beats_score={"verdict": "satisfied", "rationale": "x", "evidence": [_PROSE]},
+    )
+
+    with pytest.raises(ValueError, match="a rationale of at least 8 characters"):
+        validate_evaluation_row(row, judged_material=MATERIAL)
+
+
+def test_the_save_path_refuses_a_row_that_deleted_its_protocol_key(tmp_path):
+    """The guard must hold by identity, not by the key it is named after.
+
+    The first version validated only rows whose `protocol` matched, so deleting one key
+    walked a forbidden row past it - the guard protected exactly the rows that did not need
+    it. A row that was not in the file when it was opened is held to the contract.
+    """
     db_path = tmp_path / "benchmark_results.json"
     db = ResultsDatabase(db_path)
-    # A row carrying this protocol but no manifest hash: the shape `add_record` refuses,
-    # appended behind it. A historical row (any other protocol) is not held to this contract,
-    # because 2586 of them exist and re-validating them made the file unwritable.
-    db._data["evaluations"].append({"record_id": "bypass", "protocol": PROTOCOL})
+    db._data["evaluations"].append({"record_id": "rogue", "llm_results": {"beats_score": 99}})
+
+    with pytest.raises(ValueError, match=r"evaluations\[0\]\.protocol"):
+        db._save_unlocked()
+
+    assert not db_path.exists()
+
+
+def test_the_save_path_still_accepts_the_corpus_it_inherited(tmp_path):
+    """2586 historical rows carry no `protocol`; re-validating them made the file unwritable."""
+    db_path = tmp_path / "benchmark_results.json"
+    legacy = {
+        "protocol": None,
+        "assignment_hash": None,
+        "benchmark_version": "1.0.0",
+        "last_updated": "",
+        "generations": [],
+        "evaluations": [{"record_id": "old-1", "llm_results": {}, "final_score": 0.4}],
+        "metadata": {},
+    }
+    db_path.write_text(json.dumps(legacy), encoding="utf-8")
+
+    ResultsDatabase(db_path)._save_unlocked()
+
+    assert json.loads(db_path.read_text(encoding="utf-8"))["evaluations"][0]["record_id"] == "old-1"
+
+
+def test_a_row_appended_behind_the_writer_is_refused(tmp_path):
+    """The same file, one row added: the inherited row passes, the new one does not."""
+    db_path = tmp_path / "benchmark_results.json"
+    db = ResultsDatabase(db_path)
+    db._data["evaluations"].append({"record_id": "new-1", "protocol": PROTOCOL})
 
     with pytest.raises(ValueError, match=r"evaluations\[0\]\.task_hash"):
         db._save_unlocked()
 
     assert not db_path.exists()
 
-def test_auxiliary_evidence_obeys_the_same_floor_and_membership():
-    """Auxiliary evidence is still evidence; 'x' is not a finding."""
-    row = _judged(evidence="not a substring of the material at all")
+@pytest.mark.parametrize(
+    "manifest",
+    [
+        {"assignments": [{"task_hash": digest(TASK), "task": {}}]},
+        {"assignments": [{"task_hash": digest(TASK), "task": {"task_type": None}}]},
+        {"assignments": {"task_hash": digest(TASK)}},
+        {"assignments": [{"task_hash": digest(TASK), "task": "beat_revision"}]},
+        {"assignments": ["nope"]},
+    ],
+)
+def test_a_malformed_manifest_is_a_refusal_not_a_miss(manifest):
+    """A miss used to let the row pick its own schema - the shopping R04 records."""
+    row = _row(task_type="beat_revision", subtype="no_flaw")
 
-    with pytest.raises(ValueError, match="auxiliary evidence does not occur"):
-        validate_evaluation_row(row, judged_material=MATERIAL)
+    with pytest.raises(ValueError):
+        validate_evaluation_row(row, assignment_manifest=manifest, judged_material=MATERIAL)
 
 
-def test_a_one_character_finding_is_refused():
-    """`failed_constraints` belongs to constrained_continuation, so the row carries its schema."""
+def test_an_assignment_with_no_task_type_cannot_be_shopped():
+    row = _row(task_type="beat_revision", subtype="no_flaw")
+    manifest = {"assignments": [{"task_hash": row["task_hash"], "task": {}}]}
+
+    with pytest.raises(ValueError, match="declares no task type"):
+        validate_evaluation_row(row, assignment_manifest=manifest, judged_material=MATERIAL)
+
+def test_a_finding_that_never_occurs_in_the_material_is_refused():
+    """A fabricated finding is not evidence, however long it is."""
     results = {
         key: 0.5
         for key in (
@@ -349,12 +410,17 @@ def test_a_one_character_finding_is_refused():
             "ending_score",
         )
     }
-    results["failed_constraints"] = ["x"]
-    row = _row(
-        task_type="constrained_continuation",
-        subtype="default",
-        llm_results=results,
-    )
+    results["failed_constraints"] = ["the hero never does this at all"]
+    row = _row(task_type="constrained_continuation", subtype="default", llm_results=results)
 
-    with pytest.raises(ValueError, match="a finding must be text of at least 8 characters"):
+    with pytest.raises(ValueError, match="a finding must occur in the judged material"):
         validate_evaluation_row(row, judged_material=MATERIAL)
+
+
+def test_evidence_without_the_material_is_refused_for_criteria_and_auxiliary():
+    """Both channels refuse unverifiable evidence; the criterion is simply checked first."""
+    row = _judged(evidence=_PROSE)
+    row.pop("context_parts")
+
+    with pytest.raises(ValueError, match="cannot verify evidence without the judged material"):
+        validate_evaluation_row(row, judged_material=None)

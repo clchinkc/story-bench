@@ -414,11 +414,31 @@ def _score(value, path):
 
 
 def _assigned_task(row, manifest):
+    """The assignment a supplied manifest names for this row, or None when it names none.
+
+    A malformed manifest is a refusal, not a miss: `assignments` that is a dict, or an
+    assignment whose `task` is a string, would otherwise drop through to "no assignment" and
+    leave the row free to declare its own schema - the shopping this function exists to stop.
+    """
     if not isinstance(manifest, dict):
         return None
-    for assigned in manifest.get("assignments") or []:
-        if isinstance(assigned, dict) and assigned.get("task_hash") == row.get("task_hash"):
-            return assigned.get("task")
+    assignments = manifest.get("assignments")
+    if assignments is None:
+        return None
+    if not isinstance(assignments, list):
+        _refuse("assignment_manifest.assignments", "assignments must be a list of assignment objects")
+    for assigned in assignments:
+        if not isinstance(assigned, dict):
+            _refuse("assignment_manifest.assignments", "each assignment must be an object")
+        if assigned.get("task_hash") != row.get("task_hash"):
+            continue
+        task = assigned.get("task")
+        if not isinstance(task, dict):
+            _refuse(
+                "assignment_manifest.assignments.task",
+                "the assignment for this task_hash carries no task object to grade against",
+            )
+        return task
     return None
 
 
@@ -452,8 +472,9 @@ def _criterion(value, path, judged_material):
         _refuse(f"{path}.{sorted(extra)[0]}", "unknown criterion field")
     if "rationale" not in value:
         _refuse(f"{path}.rationale", "rationale required")
-    if not isinstance(value["rationale"], str) or not value["rationale"].strip():
-        _refuse(f"{path}.rationale", "non-empty rationale required")
+    rationale = value["rationale"]
+    if not isinstance(rationale, str) or len(rationale.strip()) < MIN_EVIDENCE_CHARS:
+        _refuse(f"{path}.rationale", f"a rationale of at least {MIN_EVIDENCE_CHARS} characters required")
     if "evidence" not in value:
         _refuse(f"{path}.evidence", "evidence required; a judgment without evidence is not admitted")
     spans = _evidence_spans(value["evidence"], path)
@@ -478,7 +499,11 @@ def _auxiliary(key, value, path, judged_material=None):
         # evidence is still evidence, and "a" occurs in any English sentence.
         if not isinstance(value, str) or len(value.strip()) < MIN_EVIDENCE_CHARS:
             _refuse(path, f"non-empty evidence text of at least {MIN_EVIDENCE_CHARS} characters required")
-        if isinstance(judged_material, str) and judged_material and value.strip() not in judged_material:
+        # Same rule as a criterion span: without the material there is nothing to check the
+        # claim against, and an unverified claim is not evidence.
+        if not isinstance(judged_material, str) or not judged_material:
+            _refuse(path, "cannot verify auxiliary evidence without the judged material")
+        if value.strip() not in judged_material:
             _refuse(path, f"auxiliary evidence does not occur in the judged material: {value[:60]!r}")
     elif key in {"word_count_valid", "model_said_no_revision"}:
         if type(value) is not bool:
@@ -492,6 +517,12 @@ def _auxiliary(key, value, path, judged_material=None):
                     f"{path}[{index}]",
                     f"a finding must be text of at least {MIN_EVIDENCE_CHARS} characters",
                 )
+            if isinstance(judged_material, str) and judged_material:
+                if item.strip() not in judged_material:
+                    _refuse(
+                        f"{path}[{index}]",
+                        f"a finding must occur in the judged material: {item[:60]!r}",
+                    )
     elif type(value) is not int or value < 0:
         _refuse(path, "nonnegative integer count required")
 
@@ -528,9 +559,15 @@ def _row_schema(row, path):
 
 
 def _reconcile(row, declared, path):
-    """The row's schema, refused where it contradicts the assignment it was given."""
+    """The row's schema, refused where it contradicts the assignment it was given.
+
+    An assignment that declares no type is a refusal too: `{"task": {}}` used to leave the row
+    free to supply whatever schema it liked, which is the shopping this check exists to stop.
+    """
     assigned_type = declared.get("task_type")
     assigned_subtype = declared.get("subtype")
+    if not isinstance(assigned_type, str) or not assigned_type:
+        _refuse(f"{path}.task_type", "the assignment declares no task type to grade against")
     task_type = row.get("task_type") or assigned_type
     subtype = row["subtype"] if "subtype" in row else assigned_subtype
     if assigned_type and task_type and task_type != assigned_type:

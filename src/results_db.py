@@ -107,6 +107,16 @@ class ResultsDatabase:
             db_path = get_project_root() / "results" / "benchmark_results.json"
         self.db_path = Path(db_path)
         self._data: dict[str, Any] = self._load_or_create()
+        # The corpus that pre-dates this contract, frozen at load. A row is held to the
+        # contract because it EXISTS, not because it carries the key the contract is named
+        # by: filtering on `protocol` alone let one deleted key walk a forbidden row past the
+        # guard and brick the file on the next write. A row that is not in this set and does
+        # not carry `protocol` is refused.
+        self._legacy_record_ids = frozenset(
+            row.get("record_id")
+            for row in self._data.get("evaluations", [])
+            if isinstance(row, dict)
+        )
 
     def _load_or_create(self) -> dict[str, Any]:
         """Load existing database or create new one."""
@@ -226,15 +236,12 @@ class ResultsDatabase:
         evaluation rows here is the write-side equivalent of a type-checked boundary, and it
         costs nothing extra because `_data` is already in memory.
         """
-        # Only rows carrying this protocol are held to it. Re-validating the historical
-        # corpus against the current manifest refuses 2586 of 2586 rows and makes the file
-        # unwritable — a guard that cannot be satisfied is not a guard, it is an outage.
-        rows = [
-            (index, row)
-            for index, row in enumerate(self._data["evaluations"])
-            if row.get("protocol") == PROTOCOL
-        ]
-        for index, row in rows:
+        # Every row this writer did not inherit is held to the contract, whatever it says
+        # about itself. A row that pre-dates the contract is identified by having been in the
+        # file when it was opened, not by carrying the key the contract is named by.
+        for index, row in enumerate(self._data["evaluations"]):
+            if row.get("record_id") in self._legacy_record_ids:
+                continue
             validate_evaluation_row(
                 row,
                 path=f"evaluations[{index}]",
