@@ -251,16 +251,25 @@ def test_a_key_with_one_arm_is_refused():
         score_pairs.score({"P1": "a"}, key)
 
 
-def test_e1_probe_reads_the_score_and_labels_the_instrument_defect():
-    """The probe may not be the place where a strict parser is quietly loosened.
+def test_the_e1_probe_calls_the_real_judge_and_carries_no_label_check():
+    """E1 must measure the instrument the reward uses, not a private copy of it.
 
-    `assessor.assess` refuses a reply whose band name disagrees with its score. The local judge answers
-    English band names to a Chinese prompt, so every E1 reply is refused — and that refusal is the defect
-    D002 already names, not something a probe should route around silently. The probe therefore reads the
-    score itself and records `label_ok` per call, so the result carries the violation count instead of
-    hiding it.
+    Two regressions are worth a test. `craft-v1` asked the judge for a band and refused the reply when the
+    band disagreed with the score, so the probe bypassed the parser and recorded `label_ok`; that field and
+    its checker are gone together. And the probe once built its own HTTP body, which meant a change to the
+    reward's prompt or route could leave the probe reporting on a judge nobody was using — it now calls
+    `assess()`, so one route variable selects one judge for both.
     """
     source = (ROOT / "scripts" / "e1_formula_probe.py").read_text(encoding="utf-8")
-    assert "label_ok" in source, "the probe must record whether the band label obeyed the protocol"
-    assert "instrument_defect" in source, "the result must carry the defect as data, not as a comment"
-    assert "assess(" not in source, "the probe must not call the strict path it cannot satisfy"
+    assert "assess(" in source, "the probe must go through assess(), not a hand-built request"
+    assert "urllib.request" not in source, "a hand-built request is the second instrument this forbids"
+    assert "label_ok" not in source, "the removed band field must not leave its checker behind"
+    assert "出版級" not in source, "a second band table would be a second instrument"
+
+
+def test_a_four_pair_sheet_cannot_reach_significance_however_it_is_marked():
+    """The round-2 result was 4-0. That is p=0.125, and no marking of four pairs could do better."""
+    assert score_pairs.required_run(4) is None
+    assert score_pairs.required_run(5) is None
+    assert score_pairs.required_run(6) == 6
+    assert score_pairs.required_run(10) == 9

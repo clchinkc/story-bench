@@ -53,7 +53,7 @@ if JUDGE_PROVIDER:
 
 JUDGE_URL = os.environ.get("PROSE_JUDGE_URL", "http://127.0.0.1:8768")
 JUDGE_MODEL_ID = "Qwen3.5-4B-Q4_K_M.gguf"
-JUDGE_PROMPT_VERSION = "craft-v1"
+JUDGE_PROMPT_VERSION = "craft-v2"
 JUDGE_TEMPERATURE = 0.0
 JUDGE_SEED = 0
 JUDGE_MAX_TOKENS = 96
@@ -68,8 +68,12 @@ JUDGE_MAX_TOKENS = 96
 JUDGE_CONCURRENCY = int(os.environ.get("PROSE_JUDGE_CONCURRENCY", "6"))
 _GATE = threading.BoundedSemaphore(JUDGE_CONCURRENCY)
 
-# Bands, not points: the protocol is band-first, and a 2B judge is more reliable at "which band" than at
-# "which number inside the band".
+# Bands, not points: the protocol is band-first, and the band is what a report shows.
+#
+# The band is derived from the score, not asked for. `craft-v1` asked for both and refused the reply when
+# they disagreed; measured 2026-12-07 over 18 E1 replies the judge was self-consistent 16 times and wrong
+# twice (85 labelled 出版級 where the thresholds say 合格). A field that is a pure function of another
+# field cannot add information — it can only add a way for a correct score to be thrown away.
 BANDS = (
     ("publishable", 90, 100, "could stand in a published book unchanged"),
     ("competent", 70, 89, "clear and readable, but flat or generic in places"),
@@ -107,7 +111,7 @@ PROMPT_ZH = """你在為一段小說續寫打分，標準是一份寫作手藝�
 以證據定位，不要慣性取中。若這段續寫只是概述場景而非寫在場景裏，它不算合格。
 
 只輸出 JSON，前後不要散文：
-{{"score": <0-100 的整數>, "band": "<出版級|合格|可用|空殼|崩壞>", "note": "<不超過 12 字>"}}
+{{"score": <0-100 的整數>, "note": "<不超過 12 字>"}}
 """
 
 PROMPT = """You are scoring one continuation of a fiction scene against a craft rubric.
@@ -135,7 +139,7 @@ Anchor on the evidence, not on a habitual middle. If the continuation is a summa
 than prose inside it, it is not competent.
 
 Reply with JSON only, no prose around it:
-{{"score": <integer 0-100>, "band": "<publishable|competent|serviceable|hollow|broken>", "note": "<at most 12 words>"}}
+{{"score": <integer 0-100>, "note": "<at most 12 words>"}}
 """
 
 
@@ -156,8 +160,15 @@ class Assessment:
 
 
 def active_judge() -> tuple[str, str]:
-    """(backend, model) actually in force — recorded with every score so a run's provenance is auditable."""
-    return (BACKEND, OPENROUTER_MODEL) if BACKEND == "openrouter" else ("local", JUDGE_MODEL_ID)
+    """(provider, model) actually in force — recorded with every score so provenance is auditable.
+
+    The provider, not the body-selection variable. Reporting `openrouter` for a DeepSeek call because both
+    go through the armed-request path would put the wrong vendor on every score: the 0.697/0.283 split
+    exists precisely because the vendor IS the instrument.
+    """
+    if JUDGE_PROVIDER:
+        return JUDGE_PROVIDER, OPENROUTER_MODEL
+    return ("openrouter", OPENROUTER_MODEL) if BACKEND == "openrouter" else ("local", JUDGE_MODEL_ID)
 
 
 def band_of(score: int, lang: str = "en") -> str:
@@ -199,11 +210,9 @@ def parse(text: str, lang: str = "en") -> Assessment:
     score = payload.get("score")
     if not isinstance(score, int) or not 0 <= score <= 100:
         raise JudgeError(f"judge score is not an int in 0..100: {score!r}")
-    declared = payload.get("band")
-    expected = band_of(score, lang)
-    if declared is not None and declared != expected:
-        raise JudgeError(f"judge band {declared!r} disagrees with its score {score} ({expected})")
-    return Assessment(score=score, band=expected, note=str(payload.get("note", ""))[:120])
+    # A `band` in the reply is ignored, not checked: the prompt no longer asks for one, the thresholds
+    # define it, and a second answer to the same question is a failure mode, not a second opinion.
+    return Assessment(score=score, band=band_of(score, lang), note=str(payload.get("note", ""))[:120])
 
 
 def _provider_key() -> tuple[str, str]:

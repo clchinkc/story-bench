@@ -122,6 +122,20 @@ def score(choices: dict[str, str], key: dict) -> dict:
     return {**counts, "arms": arms, "pairs": counted, "decided": decided, "p": p}
 
 
+def required_run(n: int) -> int | None:
+    """The fewest one-way wins that clear p<0.05 at `n` decisive pairs, or None if none can.
+
+    This exists because a result was read as if any split could speak. At four decisive pairs the best
+    available outcome is 4/0, and that is p=0.125 — no marking of a four-pair sheet can produce a
+    significant preference, however lopsided it looks. Printing the number stops the next reader from
+    treating "4–0" as evidence.
+    """
+    for winner in range(n // 2 + 1, n + 1):
+        if sign_test(winner, n - winner) < 0.05:
+            return winner
+    return None
+
+
 def render(result: dict) -> str:
     first, second = result["arms"]
     lines = [
@@ -149,6 +163,13 @@ def render(result: dict) -> str:
         lines.append(f"verdict    {winner} preferred at p<0.05")
     else:
         lines.append("verdict    no detectable preference at this n")
+        reach = required_run(result["decided"])
+        if reach is None:
+            lines.append(f"detectable at n={result['decided']}, no split reaches p<0.05 — "
+                         "this sheet cannot answer the question")
+        else:
+            lines.append(f"detectable at n={result['decided']}, only {reach}/{result['decided']} "
+                         "would have reached p<0.05")
     return "\n".join(lines)
 
 

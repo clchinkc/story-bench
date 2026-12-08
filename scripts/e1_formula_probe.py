@@ -17,25 +17,23 @@ sensory detail of similar length that carries the same narrative job but not the
 would confound "the judge dislikes formula" with "the judge dislikes a shorter, emptier passage".
 
     PROSE_JUDGE_BACKEND=local uv run python3 scripts/e1_formula_probe.py
+    PROSE_JUDGE_PROVIDER=deepseek PROSE_JUDGE_BACKEND=openrouter \
+        uv run --env-file ../Obsidian-note/.env python3 scripts/e1_formula_probe.py
 
-Writes `results/e1_formula_probe.json`. Costs nothing: the local judge is free at temperature 0.
+Writes `results/e1_formula_probe.json`, naming the route that answered. The local judge is free; the
+DeepSeek route costs about a cent per pass and is the only route D005 allows an absolute score on.
 """
 
 from __future__ import annotations
 
 import json
 import os
-import re
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-import urllib.request  # noqa: E402 - after sys.path
-
-from story_rl.assessor import (  # noqa: E402 - needs sys.path
-    JUDGE_MAX_TOKENS, JUDGE_MODEL_ID, JUDGE_SEED, JUDGE_TEMPERATURE, JUDGE_URL, PROMPT_ZH,
-)
+from story_rl.assessor import JUDGE_PROMPT_VERSION, active_judge, assess  # noqa: E402 - needs sys.path
 
 OUT = Path(__file__).resolve().parent.parent / "results" / "e1_formula_probe.json"
 
@@ -102,34 +100,15 @@ BROKEN = {
 
 
 def score(opening: str, text: str) -> dict:
-    """One judge call; the score is read directly so the band label cannot veto it.
+    """One judge call through `assess()` — the entry point the reward uses, not a copy of it.
 
-    `assessor.assess` refuses a reply whose band name disagrees with its score, which is right: the
-    judge was asked for a closed Chinese vocabulary and it answers `competent` / `hollow`. That
-    refusal is the reason D002 calls this backend invalid, and it is a fact about the instrument, not
-    something a probe may paper over. So the probe records the score, records that the label violated
-    the protocol, and says so in the result. The reward instrument stays as strict as it was.
+    The probe used to build its own request body, so it measured a second instrument: a change to the
+    reward's prompt or route could leave the probe reporting on a judge nobody was using. Going through
+    `assess()` means `PROSE_JUDGE_PROVIDER` selects the route for both, and the result records which one
+    answered.
     """
-    body = {
-        "model": JUDGE_MODEL_ID,
-        "messages": [{"role": "user", "content": PROMPT_ZH.format(opening=opening.strip(),
-                                                                  continuation=text.strip())}],
-        "temperature": JUDGE_TEMPERATURE, "top_p": 1.0, "seed": JUDGE_SEED,
-        "n_predict": JUDGE_MAX_TOKENS, "chat_template_kwargs": {"enable_thinking": False},
-    }
-    request = urllib.request.Request(f"{JUDGE_URL.rstrip('/')}/v1/chat/completions",
-                                     data=json.dumps(body).encode(),
-                                     headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(request, timeout=120) as response:
-        content = json.loads(response.read().decode())["choices"][0]["message"]["content"]
-    match = re.search(r"\{.*\}", content, flags=re.DOTALL)
-    if not match:
-        return {"score": None, "band": None, "label_ok": False, "error": "no JSON in reply"}
-    payload = json.loads(match.group(0))
-    correct = {90: "出版級", 70: "合格", 50: "可用", 30: "空殼", 0: "崩壞"}
-    expected = next(v for k, v in sorted(correct.items(), reverse=True) if payload.get("score", -1) >= k)
-    return {"score": payload.get("score"), "band": payload.get("band"),
-            "label_ok": payload.get("band") == expected}
+    verdict = assess(opening, text, "zh")
+    return {"score": verdict.score, "band": verdict.band, "model": verdict.model}
 
 
 def main() -> int:
@@ -148,7 +127,7 @@ def main() -> int:
 
     deltas = [r["formula"]["score"] - r["plain"]["score"] for r in rows[:-1]
               if isinstance(r["formula"]["score"], int) and isinstance(r["plain"]["score"], int)]
-    label_violations = sum(1 for r in rows for side in ("formula", "plain") if not r[side]["label_ok"])
+    backend, model = active_judge()
     summary = {
         "n": len(deltas),
         "mean_delta": round(sum(deltas) / len(deltas), 1) if deltas else None,
@@ -156,12 +135,11 @@ def main() -> int:
         "plain_higher": sum(1 for d in deltas if d < 0),
         "tied": sum(1 for d in deltas if d == 0),
         "deltas": deltas,
-        "label_violations": label_violations,
-        "judge": "local Qwen3.5-4B, temperature 0, seed 0 — the backend D002 marks invalid",
-        "instrument_defect": "the judge replies with English band names ('competent', 'hollow') to a "
-                             "Chinese prompt, so assessor.assess refuses every one of these replies. "
-                             "Scores are recorded here as a diagnostic; they are not reward-grade "
-                             "evidence until a band-compliant judge is available.",
+        "route": f"{backend}:{model}",
+        "prompt_version": JUDGE_PROMPT_VERSION,
+        "limit": "D005: only api.deepseek.com gives an authority-grade absolute, and no score on another "
+                 "route may be compared with one measured there. This probe is a within-pass comparison "
+                 "on a single route, which D005 allows.",
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps({"summary": summary, "rows": rows}, ensure_ascii=False, indent=2), encoding="utf-8")

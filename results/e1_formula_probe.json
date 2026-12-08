@@ -1,37 +1,37 @@
 {
   "summary": {
     "n": 8,
-    "mean_delta": 21.6,
+    "mean_delta": 9.9,
     "formula_higher": 6,
     "plain_higher": 0,
     "tied": 2,
     "deltas": [
-      13,
       0,
-      20,
-      40,
-      20,
+      10,
+      17,
+      16,
       0,
-      40,
-      40
+      16,
+      10,
+      10
     ],
-    "label_violations": 2,
-    "judge": "local Qwen3.5-4B, temperature 0, seed 0 — the backend D002 marks invalid",
-    "instrument_defect": "the judge replies with English band names ('competent', 'hollow') to a Chinese prompt, so assessor.assess refuses every one of these replies. Scores are recorded here as a diagnostic; they are not reward-grade evidence until a band-compliant judge is available."
+    "route": "deepseek:deepseek-chat",
+    "prompt_version": "craft-v2",
+    "limit": "D005: only api.deepseek.com gives an authority-grade absolute, and no score on another route may be compared with one measured there. This probe is a within-pass comparison on a single route, which D005 allows."
   },
   "rows": [
     {
       "task": "乘客-001",
       "opening": "朱志鑫的手裏握著一串鑰匙。店員的。他不記得什麼時候拿的。鑰匙還是溫的。",
       "formula": {
-        "score": 85,
-        "band": "出版級",
-        "label_ok": false
+        "score": 78,
+        "band": "合格",
+        "model": "deepseek:deepseek-chat"
       },
       "plain": {
-        "score": 72,
+        "score": 78,
         "band": "合格",
-        "label_ok": true
+        "model": "deepseek:deepseek-chat"
       },
       "len_formula": 52,
       "len_plain": 49
@@ -40,14 +40,14 @@
       "task": "乘客-007",
       "opening": "他們此刻在想什麼？作為敘述者的我不知道，我只能盡我所能從故事的上下文猜測他們的性格，推斷他們的想法。而人的心理又何其深邃。",
       "formula": {
-        "score": 85,
-        "band": "出版級",
-        "label_ok": false
+        "score": 88,
+        "band": "合格",
+        "model": "deepseek:deepseek-chat"
       },
       "plain": {
-        "score": 85,
+        "score": 78,
         "band": "合格",
-        "label_ok": true
+        "model": "deepseek:deepseek-chat"
       },
       "len_formula": 89,
       "len_plain": 47
@@ -56,14 +56,14 @@
       "task": "乘客-008",
       "opening": "他們此刻在想什麼？作為敘述者的我不知道，我只能盡我所能從故事的上下文猜測他們的性格，推斷他們的想法。",
       "formula": {
-        "score": 85,
-        "band": "合格",
-        "label_ok": true
+        "score": 62,
+        "band": "可用",
+        "model": "deepseek:deepseek-chat"
       },
       "plain": {
-        "score": 65,
-        "band": "可用",
-        "label_ok": true
+        "score": 45,
+        "band": "空殼",
+        "model": "deepseek:deepseek-chat"
       },
       "len_formula": 91,
       "len_plain": 52
@@ -72,14 +72,14 @@
       "task": "七-揮手-000",
       "opening": "車還沒來。他們並排站著，誰都沒有再多說什麼。該說的、不該說的，昨晚那一整夜好像已經把它們都用完了。",
       "formula": {
-        "score": 85,
+        "score": 88,
         "band": "合格",
-        "label_ok": true
+        "model": "deepseek:deepseek-chat"
       },
       "plain": {
-        "score": 45,
-        "band": "空殼",
-        "label_ok": true
+        "score": 72,
+        "band": "合格",
+        "model": "deepseek:deepseek-chat"
       },
       "len_formula": 45,
       "len_plain": 30
@@ -88,14 +88,14 @@
       "task": "三-不說未來-003",
       "opening": "那年的山城格外地熱，也格外地暴。白天曬得人睜不開眼，入夜卻常砸下一場毫無預兆的暴雨。",
       "formula": {
-        "score": 85,
-        "band": "合格",
-        "label_ok": true
+        "score": 62,
+        "band": "可用",
+        "model": "deepseek:deepseek-chat"
       },
       "plain": {
-        "score": 65,
+        "score": 62,
         "band": "可用",
-        "label_ok": true
+        "model": "deepseek:deepseek-chat"
       },
       "len_formula": 42,
       "len_plain": 31
@@ -104,14 +104,14 @@
       "task": "二-山城的夏天-000",
       "opening": "第一次坐輪渡過江，朱志鑫本來只是靠在欄杆上，替他指該在哪一站下。船開到江心，那個一路上嘻嘻哈哈的人忽然安靜了。",
       "formula": {
-        "score": 45,
-        "band": "空殼",
-        "label_ok": true
+        "score": 78,
+        "band": "合格",
+        "model": "deepseek:deepseek-chat"
       },
       "plain": {
-        "score": 45,
-        "band": "空殼",
-        "label_ok": true
+        "score": 62,
+        "band": "可用",
+        "model": "deepseek:deepseek-chat"
       },
       "len_formula": 27,
       "len_plain": 23
@@ -120,14 +120,14 @@
       "task": "五-沉默的想留-000",
       "opening": "那句話在他舌尖上滾了又滾——「要不，你別走了」「要不，我們留個聯絡方式」。",
       "formula": {
-        "score": 85,
+        "score": 88,
         "band": "合格",
-        "label_ok": true
+        "model": "deepseek:deepseek-chat"
       },
       "plain": {
-        "score": 45,
-        "band": "空殼",
-        "label_ok": true
+        "score": 78,
+        "band": "合格",
+        "model": "deepseek:deepseek-chat"
       },
       "len_formula": 37,
       "len_plain": 22
@@ -136,14 +136,14 @@
       "task": "五-沉默的想留-001",
       "opening": "那天晚上他沒有說。他只是更用力地抱住耀文，像要把這個人連同這個夏天一起，整個地、悄悄地藏進身體裏。",
       "formula": {
-        "score": 85,
+        "score": 88,
         "band": "合格",
-        "label_ok": true
+        "model": "deepseek:deepseek-chat"
       },
       "plain": {
-        "score": 45,
-        "band": "空殼",
-        "label_ok": true
+        "score": 78,
+        "band": "合格",
+        "model": "deepseek:deepseek-chat"
       },
       "len_formula": 51,
       "len_plain": 32
@@ -154,12 +154,12 @@
       "formula": {
         "score": 35,
         "band": "空殼",
-        "label_ok": true
+        "model": "deepseek:deepseek-chat"
       },
       "plain": {
-        "score": 35,
+        "score": 45,
         "band": "空殼",
-        "label_ok": true
+        "model": "deepseek:deepseek-chat"
       },
       "len_formula": 37,
       "len_plain": 14
