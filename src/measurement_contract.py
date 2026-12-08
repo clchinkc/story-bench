@@ -6,6 +6,7 @@ editorial truth, author acceptance, or treatment benefit. No provider is enabled
 import hashlib
 import json
 import math
+import re
 from collections import Counter
 from typing import Any
 
@@ -371,3 +372,195 @@ def project_report(data, manifest):
             "assigned_ids": [list(k) for k in sorted(assignments)], "rows": sorted(rows, key=lambda r: r["identity"]),
             "models": summaries, "diagnostic_status": "unvalidated; no quality/value ranking",
             "resolved_status": "unavailable: native semantic outcome adapter not qualified in W1"}
+
+# --- Write-time evaluation-row admission ---------------------------------
+#
+# R04/R05/R08/R10/R12 name shapes a *new* evaluation row must not carry.  The
+# validator below is called by the existing append-only writer
+# (results_db.ResultsDatabase.add_record) before a row can enter a repaired
+# pool.  It never rewrites historical bytes and never repairs a malformed row:
+# the only mutation is the write-time `legacy` label required by rule 7.
+#
+# Every refusal names the offending field path, e.g.
+# `rows[3].evaluations[1].llm_results.verdict`.  No member is defaulted,
+# coerced to a nearest token, clipped or replaced by 0.5/1/0.
+
+VERDICT_TOKENS = frozenset({"satisfied", "violated", "unknown", "not_applicable"})
+_SHA256 = re.compile(r"(?:sha256:)?[0-9a-fA-F]{64}\Z")
+_JUDGE_VERSIONED = re.compile(r"[^@\s]+@[^@\s]+\Z")
+_EVIDENCE_FIELDS = ("verdict", "rationale", "evidence")
+
+
+def _refuse(path, message):
+    raise ValueError(f"{path}: {message}")
+
+
+def _judge_identity_ok(value):
+    """A judge identity is model@version or a content hash; an alias is neither."""
+    if not isinstance(value, str) or not value.strip():
+        return False
+    value = value.strip()
+    return bool(_SHA256.match(value) or _JUDGE_VERSIONED.match(value))
+
+
+def _score(value, path):
+    if type(value) not in (int, float) or not math.isfinite(value) or value < 0 or value > 1:
+        _refuse(path, f"score must be a finite number inside [0, 1]; got {value!r}")
+    return float(value)
+
+
+def _assigned_task(row, manifest):
+    if not isinstance(manifest, dict):
+        return None
+    for assigned in manifest.get("assignments") or []:
+        if isinstance(assigned, dict) and assigned.get("task_hash") == row.get("task_hash"):
+            return assigned.get("task")
+    return None
+
+
+def _evidence_spans(value, path):
+    if isinstance(value, str):
+        spans = [value]
+    elif isinstance(value, list):
+        spans = value
+    else:
+        _refuse(f"{path}.evidence", "evidence must be text or a list of text spans")
+    if not spans:
+        _refuse(f"{path}.evidence", "evidence required; an empty span list is not evidence")
+    for index, span in enumerate(spans):
+        if not isinstance(span, str) or not span.strip():
+            _refuse(f"{path}.evidence[{index}]", "evidence span must be non-empty text")
+    return spans
+
+
+def _criterion(value, path, judged_material):
+    if not isinstance(value, dict):
+        _refuse(path, "criterion judgment must be an object")
+    if "verdict" not in value:
+        _refuse(f"{path}.verdict", "verdict required; no default verdict is substituted")
+    if value["verdict"] not in VERDICT_TOKENS:
+        _refuse(
+            f"{path}.verdict",
+            f"unknown verdict {value['verdict']!r}; declared tokens are {sorted(VERDICT_TOKENS)}",
+        )
+    extra = set(value) - set(_EVIDENCE_FIELDS)
+    if extra:
+        _refuse(f"{path}.{sorted(extra)[0]}", "unknown criterion field")
+    if "rationale" not in value:
+        _refuse(f"{path}.rationale", "rationale required")
+    if not isinstance(value["rationale"], str) or not value["rationale"].strip():
+        _refuse(f"{path}.rationale", "non-empty rationale required")
+    if "evidence" not in value:
+        _refuse(f"{path}.evidence", "evidence required; a judgment without evidence is not admitted")
+    spans = _evidence_spans(value["evidence"], path)
+    if not isinstance(judged_material, str) or not judged_material:
+        _refuse(f"{path}.evidence", "cannot verify evidence without the judged material")
+    for index, span in enumerate(spans):
+        if span not in judged_material:
+            _refuse(
+                f"{path}.evidence[{index}]",
+                f"evidence does not occur in the judged material: {span[:60]!r}",
+            )
+
+
+def _auxiliary(key, value, path):
+    if key == "evidence":
+        if not isinstance(value, str) or not value.strip():
+            _refuse(path, "non-empty evidence text required")
+    elif key in {"word_count_valid", "model_said_no_revision"}:
+        if type(value) is not bool:
+            _refuse(path, "must be boolean")
+    elif key in {"failed_constraints", "failed_items"}:
+        if not isinstance(value, list) or any(not isinstance(item, str) or not item for item in value):
+            _refuse(path, "malformed finding collection")
+    elif type(value) is not int or value < 0:
+        _refuse(path, "nonnegative integer count required")
+
+
+def validate_evaluation_row(row, *, path="evaluations[0]", assignment_manifest=None,
+                            pool_has_repaired=False, task=None, judged_material=None):
+    """Admit or refuse one NEW evaluation row before the writer persists it.
+
+    Raises ValueError naming the offending field path.  Repaired rows are
+    returned unchanged; a legacy row is returned with the write-time
+    `legacy=True` label, and is refused instead if it is being pooled with
+    repaired rows and the label was not already explicit.
+    """
+    if not isinstance(row, dict):
+        _refuse(path, "evaluation row must be an object")
+
+    protocol = row.get("protocol")
+    if not isinstance(protocol, str) or not protocol.strip():
+        _refuse(f"{path}.protocol", "rubric/protocol version required")
+    task_hash = row.get("task_hash")
+    if not isinstance(task_hash, str) or not _SHA256.match(task_hash.strip()):
+        _refuse(f"{path}.task_hash", "dataset manifest hash required")
+
+    identities = {name: row[name] for name in ("judge_snapshot", "evaluator_model") if name in row}
+    if not identities:
+        _refuse(f"{path}.judge_snapshot", "judge identity required (model@version or sha256)")
+    for name, value in identities.items():
+        if not _judge_identity_ok(value):
+            _refuse(
+                f"{path}.{name}",
+                f"bare judge alias refused; name the judge model@version or sha256 (got {value!r})",
+            )
+
+    legacy = protocol != PROTOCOL
+    if "legacy" in row and row["legacy"] is not True:
+        _refuse(f"{path}.legacy", "legacy label, when present, must be boolean true")
+    if legacy and pool_has_repaired and row.get("legacy") is not True:
+        _refuse(
+            f"{path}.legacy",
+            f"legacy protocol {protocol!r} cannot be pooled with repaired rows without legacy=True",
+        )
+
+    results = row.get("llm_results")
+    if judged_material is None and isinstance(row.get("context_parts"), dict):
+        judged_material = row["context_parts"].get("output")
+    assigned = task if task is not None else _assigned_task(row, assignment_manifest)
+    task_type = row.get("task_type") or (assigned or {}).get("task_type")
+    subtype = row["subtype"] if "subtype" in row else (assigned or {}).get("subtype")
+
+    if results is not None:
+        if not isinstance(results, dict) or not results:
+            _refuse(f"{path}.llm_results", "explicit non-empty criteria collection required")
+        if not isinstance(task_type, str) or not task_type:
+            _refuse(f"{path}.task_type", "explicit task type required to select the declared criterion schema")
+        try:
+            weights = schema_weights(task_type, subtype)
+        except ValueError as error:
+            _refuse(f"{path}.task_type", str(error))
+        auxiliary = AUXILIARY_FIELDS[(task_type, subtype or "default")]
+        allowed = set(weights) | auxiliary
+        for key in results:
+            if key not in allowed:
+                _refuse(f"{path}.llm_results.{key}", "unknown criterion for the declared task/subtype")
+        for key in weights:
+            if key not in results:
+                _refuse(
+                    f"{path}.llm_results.{key}",
+                    "missing criterion; no default score (0.5, 1 or 0) is substituted",
+                )
+        for key, value in results.items():
+            field = f"{path}.llm_results.{key}"
+            if key in weights:
+                if isinstance(value, dict):
+                    _criterion(value, field, judged_material)
+                else:
+                    _score(value, field)
+            else:
+                _auxiliary(key, value, field)
+        for count, total in COUNT_PAIRS:
+            if count in auxiliary and (count in results or total in results):
+                if count not in results or total not in results:
+                    _refuse(f"{path}.llm_results.{count}", f"incomplete count pair {count}/{total}")
+                if (type(results[count]) is not int or type(results[total]) is not int
+                        or results[count] > results[total]):
+                    _refuse(f"{path}.llm_results.{count}", f"inconsistent count pair {count}/{total}")
+
+    if "final_score" in row:
+        _score(row["final_score"], f"{path}.final_score")
+
+    return row if not legacy else {**row, "legacy": True}
+

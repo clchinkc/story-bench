@@ -19,7 +19,14 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from measurement_contract import PROTOCOL, digest, identity, project_report, cost_summary
+from measurement_contract import (
+    PROTOCOL,
+    cost_summary,
+    digest,
+    identity,
+    project_report,
+    validate_evaluation_row,
+)
 
 from utils import get_project_root, load_all_tasks
 
@@ -181,6 +188,15 @@ class ResultsDatabase:
             try:
                 self._data = self._reload()
                 self.get_results_summary()
+                if kind == "evaluations":
+                    record = validate_evaluation_row(
+                        record,
+                        path=f"evaluations[{len(self._data['evaluations'])}]",
+                        assignment_manifest=self.assignment_manifest,
+                        pool_has_repaired=bool(self.assignment_manifest) or any(
+                            row.get("protocol") == PROTOCOL for row in self._data["evaluations"]
+                        ),
+                    )
                 existing = [r for k in ("generations", "evaluations") for r in self._data[k] if r["record_id"] == record.get("record_id")]
                 if existing:
                     if len(existing) == 1 and digest(existing[0]) == digest(record) and existing[0] in self._data[kind]:
