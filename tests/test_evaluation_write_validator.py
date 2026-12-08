@@ -313,3 +313,14 @@ def test_a_one_character_span_is_not_evidence():
 
     with pytest.raises(ValueError, match="shorter than 8 characters"):
         validate_evaluation_row(row, judged_material=MATERIAL)
+
+def test_the_save_path_itself_refuses_a_row_appended_behind_the_writer(tmp_path):
+    """The validator guarded a method; this proves it now guards the file too."""
+    db_path = tmp_path / "benchmark_results.json"
+    db = ResultsDatabase(db_path, assignment_manifest={"task_hash": digest(TASK), "tasks": {}})
+    db._data["evaluations"].append({"record_id": "bypass", "protocol": "junk"})
+
+    with pytest.raises(ValueError, match=r"evaluations\[0\]\.task_hash"):
+        db._save_unlocked()
+
+    assert not db_path.exists()

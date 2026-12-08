@@ -210,7 +210,23 @@ class ResultsDatabase:
                 fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
 
     def _save_unlocked(self) -> None:
-        """Save database to disk (assumes lock is already held)."""
+        """Save database to disk (assumes lock is already held).
+
+        `add_record` validates the row it is given, but that guards a method, not the file:
+        anything holding `_data` can append a forbidden row and call this. Re-checking the
+        evaluation rows here is the write-side equivalent of a type-checked boundary, and it
+        costs nothing extra because `_data` is already in memory.
+        """
+        pool_has_repaired = bool(self.assignment_manifest) or any(
+            row.get("protocol") == PROTOCOL for row in self._data["evaluations"]
+        )
+        for index, row in enumerate(self._data["evaluations"]):
+            validate_evaluation_row(
+                row,
+                path=f"evaluations[{index}]",
+                assignment_manifest=self.assignment_manifest,
+                pool_has_repaired=pool_has_repaired,
+            )
         self._data["last_updated"] = datetime.now().isoformat()
         self._update_metadata()
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
