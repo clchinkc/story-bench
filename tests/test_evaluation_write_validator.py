@@ -281,3 +281,35 @@ def test_writer_refuses_forbidden_row_and_accepts_repaired_row(tmp_path, fixture
     stored = json.loads(db_path.read_text())
     assert stored["evaluations"] == [accepted]
     assert db.get_results_summary()["rows"]
+
+def test_a_row_cannot_declare_a_schema_its_manifest_did_not_assign():
+    """Schema shopping: a flawed case graded as no_flaw needs four criteria, not seven."""
+    row = _row(task_type="beat_revision", subtype="no_flaw")
+    manifest = {
+        "assignments": [
+            {
+                "task_hash": row["task_hash"],
+                "task": {"task_type": "beat_revision", "subtype": "flawed"},
+            }
+        ]
+    }
+
+    with pytest.raises(ValueError, match=r"evaluations\[0\]\.subtype"):
+        validate_evaluation_row(row, assignment_manifest=manifest, judged_material=MATERIAL)
+
+
+def test_a_row_without_judgments_is_refused():
+    row = _row()
+    del row["llm_results"]
+
+    with pytest.raises(ValueError, match=r"evaluations\[0\]\.llm_results"):
+        validate_evaluation_row(row, judged_material=MATERIAL)
+
+
+def test_a_one_character_span_is_not_evidence():
+    row = _judged(
+        beats_score={"verdict": "satisfied", "rationale": "x", "evidence": ["a"]},
+    )
+
+    with pytest.raises(ValueError, match="shorter than 8 characters"):
+        validate_evaluation_row(row, judged_material=MATERIAL)

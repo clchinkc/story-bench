@@ -386,6 +386,10 @@ def project_report(data, manifest):
 # coerced to a nearest token, clipped or replaced by 0.5/1/0.
 
 VERDICT_TOKENS = frozenset({"satisfied", "violated", "unknown", "not_applicable"})
+
+#: A span shorter than this is a substring match, not evidence: "a" occurs in any English
+#: sentence. Eight characters is the same floor firstory uses for a task-evidence span.
+MIN_EVIDENCE_CHARS = 8
 _SHA256 = re.compile(r"(?:sha256:)?[0-9a-fA-F]{64}\Z")
 _JUDGE_VERSIONED = re.compile(r"[^@\s]+@[^@\s]+\Z")
 _EVIDENCE_FIELDS = ("verdict", "rationale", "evidence")
@@ -456,6 +460,11 @@ def _criterion(value, path, judged_material):
     if not isinstance(judged_material, str) or not judged_material:
         _refuse(f"{path}.evidence", "cannot verify evidence without the judged material")
     for index, span in enumerate(spans):
+        if len(span.strip()) < MIN_EVIDENCE_CHARS:
+            _refuse(
+                f"{path}.evidence[{index}]",
+                f"evidence span shorter than {MIN_EVIDENCE_CHARS} characters: {span!r}",
+            )
         if span not in judged_material:
             _refuse(
                 f"{path}.evidence[{index}]",
@@ -475,6 +484,30 @@ def _auxiliary(key, value, path):
             _refuse(path, "malformed finding collection")
     elif type(value) is not int or value < 0:
         _refuse(path, "nonnegative integer count required")
+
+
+def _declared_schema(row, assigned, path):
+    """The task type and subtype the row is graded under.
+
+    A row may name them, but it may not contradict the manifest it was assigned from:
+    a beat_revision/flawed assignment graded as no_flaw needs four criteria instead of
+    seven, which is schema shopping around exactly the missing-field defect R04 records.
+    """
+    assigned_type = (assigned or {}).get("task_type")
+    assigned_subtype = (assigned or {}).get("subtype")
+    task_type = row.get("task_type") or assigned_type
+    subtype = row["subtype"] if "subtype" in row else assigned_subtype
+    if assigned_type and task_type and task_type != assigned_type:
+        _refuse(
+            f"{path}.task_type",
+            f"row declares {task_type!r} but the manifest assigns {assigned_type!r}",
+        )
+    if assigned_subtype and subtype and subtype != assigned_subtype:
+        _refuse(
+            f"{path}.subtype",
+            f"row declares {subtype!r} but the manifest assigns {assigned_subtype!r}",
+        )
+    return task_type, subtype
 
 
 def validate_evaluation_row(row, *, path="evaluations[0]", assignment_manifest=None,
@@ -516,11 +549,14 @@ def validate_evaluation_row(row, *, path="evaluations[0]", assignment_manifest=N
         )
 
     results = row.get("llm_results")
+    if results is None:
+        # An evaluation row with no judgments is not one the writer should persist: every
+        # later reader would have to treat "missing" as a value, which is R04 itself.
+        _refuse(f"{path}.llm_results", "explicit non-empty criteria collection required")
     if judged_material is None and isinstance(row.get("context_parts"), dict):
         judged_material = row["context_parts"].get("output")
     assigned = task if task is not None else _assigned_task(row, assignment_manifest)
-    task_type = row.get("task_type") or (assigned or {}).get("task_type")
-    subtype = row["subtype"] if "subtype" in row else (assigned or {}).get("subtype")
+    task_type, subtype = _declared_schema(row, assigned, path)
 
     if results is not None:
         if not isinstance(results, dict) or not results:
