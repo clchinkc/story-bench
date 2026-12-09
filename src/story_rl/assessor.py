@@ -60,18 +60,15 @@ if JUDGE_PROVIDER:
 
 JUDGE_URL = os.environ.get("PROSE_JUDGE_URL", "http://127.0.0.1:8768")
 JUDGE_MODEL_ID = "Qwen3.5-4B-Q4_K_M.gguf"
-# craft-v4 replaces the five band descriptions, and only them. craft-v3 proved the scene-first doctrine was
-# not carried by the deleted sentence (+2.36 points, no band moved): it is carried by wording such as
-# 「貼合場景」「沒有把該演的解釋掉」, which grade every register against one poetics.
+# craft-v4 rewrote all five band descriptions in the owner's terms and was measured on 2026-12-09. It did
+# **not** earn the position: the offset against the owner's bands was unchanged (+1.00..+1.25 ranks, 0/8), the
+# class means were within a point of craft-v3 on all three classes, and it discriminated worse — set-mean sd
+# 0.60 against craft-v3's 0.16, with the deliberately broken row `D8` reaching `47 可用` in some repeats.
 #
-# craft-v4 asks instead whether the writing holds up on its own terms — voice, observation, a judgment that is
-# cashed rather than announced — and says outright that 概述 and 場景 are both allowed. It keeps every
-# discriminating clause that caught the broken rows (套語, 空洞, 沒兌現), because a rubric that stops
-# discriminating stops being a reward.
-#
-# **This wording is the agent's proposal, not the owner's.** The owner authorised a first draft to correct
-# (2026-12-09); until he has edited it, a `craft-v4` score measures this proposal and not his taste.
-JUDGE_PROMPT_VERSION = "craft-v4"
+# So the tree holds the better-measured version, and the v4 wording lives in capsule
+# `2026-12-07-craft-scale-calibration` § 18 as a proposal for the owner to edit. Restoring it needs a
+# five-repeat comparison against this one, not an opinion.
+JUDGE_PROMPT_VERSION = "craft-v3"
 JUDGE_TEMPERATURE = 0.0
 JUDGE_SEED = 0
 JUDGE_MAX_TOKENS = 96
@@ -120,13 +117,11 @@ PROMPT_ZH = """你在為一段小說續寫打分，標準是一份寫作手藝�
 
 只評這段續寫：讀者會不會想讀下去？
 
-出版級（90-100）：句子有聲音，讀者認得出這是一個人寫的；觀察具體到只有這個作者會這樣看；想法或情緒往前推進了一層，而不是把開頭重述一遍。
-合格（70-89）：讀得下去，聲音大致在，但有幾處滑向套語，或某個判斷只是宣告、沒有兌現。
-可用（50-69）：想法或事件交代清楚了，卻沒有可辨認的聲音；換一個人來寫也是這樣。
-空殼（30-49）：語法正確而空洞——沒有具體的觀察，沒有真正的判斷，讀完不知道作者在意什麼。
+出版級（90-100）：具體、有觀察；句子有聲音；細節裏有張力或內心活動；沒有把該演的解釋掉。
+合格（70-89）：清楚可讀、貼合場景，但部分地方平淡或套語。
+可用（50-69）：交代了事件，卻沒有聲音、張力或內心生活。
+空殼（30-49）：語法正確但空洞——沒有利害、沒有具體、沒有真正被觀察到的東西。
 崩壞（0-29）：語意不通、與開頭矛盾，或根本不是散文。
-
-敘述、概述、場景、對白都可以。不因為一段文字「只是在概述」而扣分，也不因為它「有場景」而加分。評的是這一段自己站不站得住：聲音、觀察、判斷，有沒有兌現。
 
 以證據定位，不要慣性取中。
 

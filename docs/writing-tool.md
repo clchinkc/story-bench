@@ -151,10 +151,15 @@ versions share, eight times the noise, and **moved no verdict**: 12 % of a band 
 is therefore carried by the band descriptions themselves, not by that sentence, and no version of the prompt
 has yet been shown to agree with the owner's taste.
 
-Two operational consequences, both load-bearing:
+Three operational consequences, all load-bearing:
 
 - **Use the judge to rank inside one pass, never as an absolute band oracle.** Its bands are ~1.1 ranks below
   the owner's, reproducibly, so "the judge says 可用" is not a statement about publishability.
+- **Its order is stable, but whether the order is *right* has never been measured.** Five repeats give one
+  ordering of the eight owner works, with 190/191 pairwise agreement (0.995), so the ordering is a measurement
+  and not noise. The calibration set still cannot say whether that ordering matches the owner's — five of the
+  eight share a band, so the labels do not order them. Until a ranked set exists, "the judge prefers X" is a
+  reproducible opinion, not a validated one.
 - **One run cannot set a per-row threshold.** Four to seven items per set change band between identical runs
   on the same route, same model string, `temperature 0`, `seed` sent. The set mean is reproducible to about
   ±0.6 over five runs; a single row is not. `api.deepseek.com` accepts `seed` and does not honour it.
