@@ -6,7 +6,7 @@ Three exist. Only `prose` is in daily use; the other two are kept because they s
 
 | shape | task | corpus | reward | status |
 |---|---|---|---|---|
-| `prose` | continue a scene opening in the author's voice | `voice.json` — 141 tasks, 108 train / 33 held out | judge craft × length, gated by a lint veto and a character veto | **the product**, see [writing-tool](writing-tool.md) |
+| `prose` | continue a scene opening in the author's voice | `voice.json` — 105 tasks, 72 train / 33 held out | judge craft × length, gated by a lint veto and a character veto | **the product**, see [writing-tool](writing-tool.md) |
 | `repair` | repair one broken continuation into a passing one | `tasks_repair.json` — 12 train / 8 held out | deterministic lint and parser checks, no judge | experiment |
 | `shape-a` | answer a temporal question about a passage | `shape_a.json` — 32 train / 16 held out | exact-match against the task's own truth | experiment |
 

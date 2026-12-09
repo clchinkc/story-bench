@@ -19,9 +19,29 @@ compared them is not.
 
 ## Corpus
 
-`dataset/story_rl/voice.json` — 141 tasks from the six posted stories: **108 train / 33 held out**. The
-held-out tasks are byte-identical to the ones every earlier round was scored on, so a result measured today
-is comparable with one measured yesterday.
+`dataset/story_rl/voice.json` — **105 tasks: 72 train / 33 held out** (rebuilt 2026-12-09).
+
+The corpus was written 2026-11-04 with 141 tasks from six stories. The manuscripts were edited until
+2026-12-04 and two of the six stories were deleted from the vault on 2026-11-16, so by December only 82 of
+the 141 recorded continuations still followed their opening. `scripts/build_voice_corpus.py` rebuilt every
+task from current text and reported what it could not:
+
+| disposition | n | meaning |
+|---|---|---|
+| keep | 86 | the recorded continuation still follows the opening |
+| realign | 17 | the opening is there, the text after it changed, so the continuation was re-cut |
+| relocate | 2 | the opening moved; the passage at its new position was taken |
+| retired | 36 | no current manuscript carries it — 29 from the two deleted stories, 7 from rewrites |
+
+A retired task is listed in `dataset/story_rl/voice-retired.json` with its reason, so a later reader can
+tell "dropped deliberately" from "never existed". The pre-rebuild file is
+`2ce01d168baa2d401b19877646888d646fba2f6e8e2c7142ccc13463f05fd0f1` in git history, not on disk.
+
+**The held-out 33 are byte-identical to the ones every earlier round was scored on** — verified task by
+task after the rebuild, 0 rows changed. That is deliberate: the held-out split is the ruler, so it is not
+rebuilt. Every number in this document — 32-0-1, E1, both blind rounds — therefore still measures what it
+measured, and a rebuilt corpus does not make them current *or* stale; it changes what the next training run
+would see.
 
 The corpus is pinned in `src/story_rl/prose.py`, the way `shape_a` and `corpus` pin theirs. It used to be two
 environment variables so one builder could reach a second corpus; with one corpus in use that switch was a
@@ -38,17 +58,18 @@ side; the builder will not stop you, and the split then measures nothing.
 
 ```
 shape       prose (src/story_rl/prose.py) — the name is the task family, the corpus is the instance
-recipe      GRPO, 68 steps = 5 epochs at batch 8 over 108 tasks
+recipe      GRPO, 45 steps = 5 epochs at batch 8 over 72 tasks (the corpus rebuild cut 108 to 72)
 reward      judge craft score x length factor, gated by a lint veto and a character veto
 judge       deepseek-chat via api.deepseek.com — never through OpenRouter (owner ruling, enforced in code)
+judge-ver   craft-v3 (2026-12-09) — see "The judge sits below its owner" below before quoting a score
 ```
 
 Regenerate and run:
 
 ```
 uv run python3 scripts/build_traditional_map.py --corpus <posted stories>
-uv run python3 scripts/bench.py estimate --shape prose --steps 68
-STORY_RL_APPROVED_USD=4.74 uv run python3 scripts/bench.py train --shape prose --steps 68
+uv run python3 scripts/bench.py estimate --shape prose --steps 45
+STORY_RL_APPROVED_USD=3.14 uv run python3 scripts/bench.py train --shape prose --steps 45
 ```
 
 A training run takes about an hour and must be detached (`nohup … & disown`): the harness reaps jobs that
@@ -114,6 +135,30 @@ whose arms differ in it is now refused). It is not, on this evidence, what the r
 OpenRouter and 0.283 through `api.deepseek.com` with an identical request body. Only paired comparisons
 inside one pass are portable; no score in this repository may be compared with one from another route.
 
+**The judge sits about one band below the person it scores for.** Measured 2026-12-09 against the owner's own
+bands on eight works, five repeats per prompt version:
+
+| | craft-v2 | craft-v3 |
+|---|---|---|
+| offset against the owner's bands | +1.12 rank | +1.00 – +1.25 |
+| exact agreement | **0/8** | **0/8** |
+| set-mean sd across five repeats | 0.295 | 0.162 |
+| items that changed band between identical runs | 4/46 | 7/45 |
+
+`craft-v3` deleted the `craft-v2` rule 「若這段續寫只是概述場景而非寫在場景裏，它不算合格」 — the rule that
+held summary-led prose below 合格 (70). Deleting it lifted the set mean **+2.36 points** on the 45 items both
+versions share, eight times the noise, and **moved no verdict**: 12 % of a band width. The scene-first doctrine
+is therefore carried by the band descriptions themselves, not by that sentence, and no version of the prompt
+has yet been shown to agree with the owner's taste.
+
+Two operational consequences, both load-bearing:
+
+- **Use the judge to rank inside one pass, never as an absolute band oracle.** Its bands are ~1.1 ranks below
+  the owner's, reproducibly, so "the judge says 可用" is not a statement about publishability.
+- **One run cannot set a per-row threshold.** Four to seven items per set change band between identical runs
+  on the same route, same model string, `temperature 0`, `seed` sent. The set mean is reproducible to about
+  ±0.6 over five runs; a single row is not. `api.deepseek.com` accepts `seed` and does not honour it.
+
 ## Open
 
 - **The judge prefers v10 and its owner does not.** On the authority route v10 beats v9 32-0-1
@@ -143,16 +188,23 @@ inside one pass are portable; no score in this repository may be compared with o
   the arms apart without judging prose, which turns a preference test into a recognition test. The
   builder refuses a pair whose two sides differ in that signature (`formula.py`, D012); the formula itself
   is still unfixed, so a *symmetric* pair of formula texts remains uninformative rather than misleading.
-- **`w1` is named "W1 Final" and still does not behave like stage-B.** The GGUF header carries
-  `general.name = "W1 Final"` (an earlier note here said it carried no name at all — that was wrong), and
-  the file name and mtime (2026-11-01 14:42) match the W1 stage-B run recorded in
+- **`w1` is a distinct trained checkpoint; whether it is the *stage-B* one is still open.** The GGUF
+  header carries `general.name = "W1 Final"` (an earlier note here said it carried no name at all — that
+  was wrong), and the file name and mtime (2026-11-01 14:42) match the W1 stage-B run recorded in
   `🧭-GROUND-TRUTH/2026-10-30-story-rl-end-to-end/outputs/dissolved/w1-stageb/RESULTS.md` (2026-11-01
-  13:43–13:46). **But a behavioural probe does not reproduce that run's signature** — stage-B's trained
-  policy names the attribute and collapses length, and this checkpoint does neither (39 words, prose-shaped,
-  near-identical to the base model on the same English prompt). So it is either a different checkpoint or a
-  stage-B artefact whose behaviour does not survive quantisation. **Round 2 compared v10 with a checkpoint
-  whose metadata claims W1 Final and whose behaviour contradicts it**; the arms are named by file in the key
-  for exactly that reason.
+  13:43–13:46). An earlier note here concluded from one English prompt that its behaviour contradicted
+  that provenance, and a reader could take that to mean `w1` might be the base model under another name.
+  **It is not.** `scripts/model_identity_probe.py` (2026-12-09) sampled the ten round-2 openings at fixed
+  seeds from four arms, one model resident at a time: base served twice returned **10/10 byte-identical**
+  text, and `base` vs `w1` returned **0/10** identical at a mean character ratio of **0.133** — the same
+  distance as the positive control, `base` vs `v10` at 0.138. `w1` also collapses length against base
+  (mean continuation 48 characters against base's 82 and v10's 89), which is one half of the stage-B
+  signature the earlier English probe said was absent. Two things follow. Round 2 compared v10 with a
+  genuinely different trained model, so the owner's 4–0 lean is **trained against trained**, not trained
+  against base — the reading that the training direction itself is being rejected does not survive this
+  probe. And the remaining question is narrower than it was: not *whether* `w1` moved, but whether it is
+  that stage-B run, which a signature test would answer and an identity test cannot. The arms are named by
+  file in the key for exactly that reason.
 - **The true base is loadable, and an earlier note here said otherwise.** `Qwen3.5-4B-Q4_K_M.gguf` loads and
   serves; the failure recorded on 2026-12-07 came from starting two servers at once, not from the file.
   A base comparison is therefore possible without re-fetching anything.

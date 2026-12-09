@@ -9,6 +9,13 @@ Two properties are load-bearing and were both violated by the naive version:
     frozen       temperature 0, fixed seed, fixed prompt text, fixed model file. A judge that samples is a
                  different judge on every rollout, and GRPO would be chasing its own noise.
 
+                 On a hosted route this is a requirement that the vendor may not meet. Measured 2026-12-09 on
+                 `api.deepseek.com`: the endpoint accepts `seed`, returns the same `model` string every time,
+                 and still scores the same input differently — 42 of 46 items held across five repeats, four
+                 flipped a whole band, and the set mean moved by 0.85 points. `deepseek-chat` is an alias, not
+                 a pinned file, so reproducibility has to be measured per route rather than assumed from these
+                 settings.
+
 The 2B was tried first and rejected on measurement, not taste: it scored vivid prose and hollow prose both at
 95, i.e. it could not discriminate, and a constant reward trains nothing. The 4B base separates the same
 three controls 72 / 45 / 25. It is the policy's own base weights, so self-preference is a live risk — which is
@@ -53,7 +60,12 @@ if JUDGE_PROVIDER:
 
 JUDGE_URL = os.environ.get("PROSE_JUDGE_URL", "http://127.0.0.1:8768")
 JUDGE_MODEL_ID = "Qwen3.5-4B-Q4_K_M.gguf"
-JUDGE_PROMPT_VERSION = "craft-v2"
+# craft-v3 deletes one sentence from `PROMPT_ZH`: 「若這段續寫只是概述場景而非寫在場景裏，它不算合格。」
+# That rule capped summary-led prose below 合格 (70), and the owner's own register is summary-led — on the
+# calibration set the judge sat `+1.22` band ranks below the owner's own bands, identically in five repeats.
+# craft-v3 is the controlled test of how much of that offset the sentence owned. Restoring it needs the
+# five-run comparison recorded in capsule `2026-12-07-craft-scale-calibration` § 16, not an opinion.
+JUDGE_PROMPT_VERSION = "craft-v3"
 JUDGE_TEMPERATURE = 0.0
 JUDGE_SEED = 0
 JUDGE_MAX_TOKENS = 96
@@ -108,7 +120,7 @@ PROMPT_ZH = """你在為一段小說續寫打分，標準是一份寫作手藝�
 空殼（30-49）：語法正確但空洞——沒有利害、沒有具體、沒有真正被觀察到的東西。
 崩壞（0-29）：語意不通、與開頭矛盾，或根本不是散文。
 
-以證據定位，不要慣性取中。若這段續寫只是概述場景而非寫在場景裏，它不算合格。
+以證據定位，不要慣性取中。
 
 只輸出 JSON，前後不要散文：
 {{"score": <0-100 的整數>, "note": "<不超過 12 字>"}}
