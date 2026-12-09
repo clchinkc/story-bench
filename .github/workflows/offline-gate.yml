@@ -77,20 +77,45 @@ jobs:
         with:
           enable-cache: false
 
+      - name: The ignored set is still exactly the modules that need the train group
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # The suite below ignores one module by name. That name is a decision, so this step keeps
+          # it a decision: if another test starts importing the train group, the job fails here and
+          # someone has to say out loud whether the gate should cover it.
+          ignored="tests/test_story_rl_pipeline.py"
+          needs_train="$(grep -rl 'tinker_cookbook' tests --include='*.py' | sort | tr '\n' ' ' | sed 's/ $//')"
+          if [ "$needs_train" != "$ignored" ]; then
+            echo "::error::modules importing the train group: [$needs_train]; the job ignores [$ignored]"
+            exit 1
+          fi
+          echo "the ignored set matches the modules that need the train group: $ignored"
+
       - name: Run the regression suite
         shell: bash
         run: |
           set -euo pipefail
 
-          # The `train` group (torch/tinker) is deliberately NOT installed. Measured 2026-12-08:
-          # 1130 passed / 0 skipped both with and without it, so ~3 GB of training dependencies
-          # would buy no coverage here.
+          # The `train` group (torch/tinker) is deliberately NOT installed: ~3 GB for the training
+          # path alone, and the benchmark's scoring never touches it.
           #
-          # The skip assertion is what keeps that measurement honest. The day a test starts
-          # depending on a package this job does not install, pytest would report it as
-          # "skipped" and the suite would quietly leave its own population out of the gate —
-          # the exact failure this repo's repair register is about. Fail instead.
-          uv run --frozen --no-dev --with pytest python -m pytest -q | tee /tmp/pytest.out
+          # This job's first real run, 2026-12-09, falsified the earlier "0 skipped either way"
+          # measurement — and it falsified it by failing, which is the right way to be wrong.
+          # Three modules errored at COLLECTION. Two causes, two different fixes:
+          #   - `chz` was an undeclared runtime dependency of `story_rl.prose` and
+          #     `story_rl.shape_a`. Declared now, so the gate installs it like any other.
+          #   - `tests/test_story_rl_pipeline.py` imports `tinker_cookbook`, which is in the train
+          #     group. It is IGNORED below, by name — not skipped, because a skip is what the next
+          #     assertion exists to catch, and not by a marker, because a marker is applied after
+          #     collection and the module fails at import.
+          #
+          # The exclusion is therefore an enumerated set, and the step after this one proves the set
+          # is still exactly the modules that import the train group. Adding a second such module
+          # fails the job and demands a decision instead of silently shrinking the population.
+          uv run --frozen --no-dev --with pytest python -m pytest -q \
+            --ignore=tests/test_story_rl_pipeline.py | tee /tmp/pytest.out
 
           if grep -Eq '[0-9]+ skipped' /tmp/pytest.out; then
             echo "::error::the suite skipped tests; a gate that skips is not covering them"
