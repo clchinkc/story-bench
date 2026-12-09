@@ -1,0 +1,98 @@
+name: offline-gate
+
+# The first gate in this repo. story-bench publishes results/LEADERBOARD.md, and until now no
+# command could fail because a study manifest was incomplete. This gate is offline and free:
+# it reads manifests from disk, reads no credential, and contacts no provider.
+#
+# Scope note: it validates manifests, not the scoring code. docs/repair-register.md lists the
+# remaining defects; a defect is still unfixed after this workflow passes.
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-manifests:
+    name: validate study manifests offline
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          # A cache would be free on GitHub, but a stale validator environment is a class of
+          # failure this gate exists to exclude, so the run starts clean.
+          enable-cache: false
+
+      - name: Validate every study manifest offline
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # studies/examples/ is deliberately EXCLUDED. It is an illustrative fixture, not a
+          # preregistration: no study is run from it, and its status is "unfrozen" by design, so
+          # demanding frozen-roster fields from it would force a doc example to carry a study's
+          # evidentiary claims. A real study added under studies/ is picked up automatically.
+          mapfile -t manifests < <(
+            find studies -type f \( -name '*.yaml' -o -name '*.yml' \) \
+              -not -path 'studies/examples/*' | sort
+          )
+
+          # An empty loop would be a gate that cannot fail. Refuse instead.
+          if [ "${#manifests[@]}" -eq 0 ]; then
+            echo "::error::no study manifests found under studies/; the gate has nothing to check"
+            exit 1
+          fi
+
+          echo "validating ${#manifests[@]} manifest(s)"
+          failed=0
+          for manifest in "${manifests[@]}"; do
+            echo "::group::${manifest}"
+            # --offline is required by the validator itself; it refuses without it.
+            if ! uv run --frozen --no-dev python scripts/validate_study.py \
+                 --manifest "${manifest}" --offline; then
+              failed=1
+            fi
+            echo "::endgroup::"
+          done
+          if [ "${failed}" -ne 0 ]; then
+            echo "::error::at least one study manifest is not a complete preregistration"
+          fi
+          exit "${failed}"
+
+  # Second gate, added 2026-12-08. The manifest gate above cannot fail because a SCORING defect
+  # regressed — and the scoring repairs (R01–R05, commit 1aba68e) live in tests/, which nothing ran.
+  regression-tests:
+    name: regression tests (offline)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: false
+
+      - name: Run the regression suite
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # The `train` group (torch/tinker) is deliberately NOT installed. Measured 2026-12-08:
+          # 1130 passed / 0 skipped both with and without it, so ~3 GB of training dependencies
+          # would buy no coverage here.
+          #
+          # The skip assertion is what keeps that measurement honest. The day a test starts
+          # depending on a package this job does not install, pytest would report it as
+          # "skipped" and the suite would quietly leave its own population out of the gate —
+          # the exact failure this repo's repair register is about. Fail instead.
+          uv run --frozen --no-dev --with pytest python -m pytest -q | tee /tmp/pytest.out
+
+          if grep -Eq '[0-9]+ skipped' /tmp/pytest.out; then
+            echo "::error::the suite skipped tests; a gate that skips is not covering them"
+            exit 1
+          fi

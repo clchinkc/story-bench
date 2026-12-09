@@ -69,6 +69,31 @@ def test_unvalidated_composite_not_a_default_headline():
     assert "unvalidated" in result.to_dict()["diagnostic_status"]
 
 
+def test_R04_composite_cannot_launder_an_out_of_range_judge_score():
+    """The second measured R04 symptom, at the layer that can produce a number like 25.45.
+
+    docs/repair-register.md records that an out-of-range judge score of 100 yielded 25.45 instead
+    of being refused. A 75/25 composite reproduces exactly that from an unbounded 100
+    (0.75 * 0.6 + 0.25 * 100 == 25.45), so the invariant this test pins is the general one: no
+    weighting may launder a judge score outside [0, 1] into a plausible composite. Rejecting 100
+    in the parser alone would leave the composite reachable by any other caller.
+    """
+    fields = dict.fromkeys(SCORE_WEIGHTS[("theory_conversion", "default")], 100)
+    weights = scoring.ScoringWeights(programmatic=.75, llm_judge=.25)
+    with pytest.raises(ValueError):
+        scoring.calculate_final_score("short", 1, (1, 3), fields, "theory_conversion",
+                                      weights=weights)
+
+
+def test_R04_composite_of_a_valid_judge_score_stays_bounded():
+    """Negative control for the refusal above: a valid .5 judge entry still composes in [0, 1]."""
+    fields = dict.fromkeys(SCORE_WEIGHTS[("theory_conversion", "default")], .5)
+    weights = scoring.ScoringWeights(programmatic=.75, llm_judge=.25)
+    result = scoring.calculate_final_score("short", 1, (1, 3), fields, "theory_conversion",
+                                           weights=weights)
+    assert 0. <= result.final_score <= 1.
+
+
 @pytest.mark.parametrize("values", [(-1, 2), (float("nan"), .5), (True, 0), (.4, .59)])
 def test_invalid_diagnostic_weights_rejected(values):
     with pytest.raises(ValueError):
