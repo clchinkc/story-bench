@@ -2,10 +2,6 @@
 
 > **Historical methodology erratum.** 2026-09-21: original results/text below retain their original protocol and date. Legacy 50/50 scores, narrative templates and ensemble median do not establish objective literary quality or eliminate judge bias. Coverage, missing-field, context/oracle and cost defects limit comparisons. Reaggregate valid raw data, rejudge invalid grading, and regenerate affected episodes under a new version; no corrected experiment is claimed here. See [repair register](../docs/repair-register.md).
 
-> **Leaderboard saturation disclosure.** 2026-12-07: the top five entries score >= 98.6% and the LLM-judge component is 100.0% for each of them, so the judge component no longer discriminates between the leading models.
->
-> The composite 50/50 score therefore hides the saturation rather than showing it. Readers must not interpret the ranking as a literary-quality ordering. The repair plan is in the [repair register](../docs/repair-register.md).
-
 # Story Theory Benchmark Leaderboard
 
 *Last updated: 2026-03-06T21:55:41.874126*
