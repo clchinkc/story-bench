@@ -18,6 +18,10 @@ import glob
 import json
 from pathlib import Path
 
+# The one definition. `scripts/stop_on_skip.py` imports both names rather than restating them: it used to
+# carry 0.60 here-adjacent, so a run could be described as "should have stopped at step 11" while the watchdog
+# waited for 0.60. 0.25 is kept because it is the only value with evidence behind it — step 11 of 30 on the run
+# this was built against; the 0.60 had no recorded rationale.
 STOP_SKIP = 0.25
 STOP_CONSECUTIVE = 3
 
