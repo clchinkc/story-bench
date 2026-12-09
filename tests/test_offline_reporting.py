@@ -164,7 +164,7 @@ def test_leaderboard_refuses_by_naming_the_verb_that_can_answer():
     """`--leaderboard` has no way to receive a manifest, so it must say where to get one.
 
     A refusal that only says "not available" leaves the operator to guess. This one
-    names \`--offline-report\` and the argument it needs.
+    names `--offline-report` and the argument it needs.
     """
     result = _run(["--leaderboard"])
 
@@ -237,3 +237,25 @@ def test_historical_disposition_exact_row_ids_hashes_dates_and_conflicts():
     for group in conflicts:
         assert len(set(group["row_hashes"])) == 2
         assert all(next(r for r in disposition["rows"] if r["kind"] == "evaluations" and r["row_index"] == index)["primary_disposition"] == "quarantine" for index in group["row_indexes"])
+
+
+def test_a_retained_report_cannot_carry_a_later_disclosure():
+    """The pinned set includes published reports, and a report is not a place to edit later.
+
+    results/LEADERBOARD.md is one of the 3,468 artifacts whose bytes the disposition
+    holds. A saturation disclosure was drafted into its header and this pin refused it,
+    correctly: the pin cannot tell a correction from a convenience, so it must refuse
+    both. This test states the rule the refusal enforces, so the next person reads the
+    reason instead of the diff.
+    """
+    root = Path(__file__).resolve().parents[1]
+    disposition = json.loads((root / "results/analysis/measurement-repair-v1/disposition.json").read_text())
+    pinned = {raw["path"]: raw["sha256"] for raw in disposition["raw_files"]}
+
+    published_reports = [path for path in pinned if path.endswith(".md") and "/analysis/" not in path]
+    assert published_reports, "the pin is expected to cover published reports; if it stopped, delete this test"
+
+    # The rule, stated where a failed edit will be read: a finding belongs in the repair
+    # register, and the artifact it is about keeps the bytes it was measured with.
+    register = (root / "docs/repair-register.md").read_text(encoding="utf-8")
+    assert "saturation" in register.lower()
