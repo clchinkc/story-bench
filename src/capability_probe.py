@@ -185,7 +185,15 @@ def _child_report(spec: Mapping[str, Any]) -> dict[str, Any]:
     import importlib.util
     import shutil
 
-    report: dict[str, Any] = {"channels": {}, "cwd": os.getcwd(), "path": os.environ.get("PATH", "")}
+    report: dict[str, Any] = {
+        "channels": {},
+        "cwd": os.getcwd(),
+        "path": os.environ.get("PATH", ""),
+        # Whether the child ran with site-packages disabled. Recorded because it decides what
+        # tool_discovery can even observe: without it the import channel reports the DRIVER's
+        # installation, not the participant's world. See docs/environment-contract.md.
+        "isolated": bool(sys.flags.no_site),
+    }
     guard, entitlement_type = _load_seam(spec)
     entitlement_data = spec.get("entitlement") or {}
     entitlement = entitlement_type(
@@ -247,8 +255,12 @@ def run_probe(
     timeout: int = 120,
 ) -> dict[str, Any]:
     python_executable = python_executable or sys.executable
+    # -S and -P make the child's import surface exactly what `env` declares: no site-packages,
+    # no cwd, no script directory. Without -S the child resolved imports through the DRIVER's
+    # installation, so the sanitized world reported the tool importable and the channel measured
+    # the instrument instead of the participant. See docs/environment-contract.md.
     proc = subprocess.run(
-        [python_executable, "-P", str(Path(__file__).resolve()), "--probe", "--spec", "-"],
+        [python_executable, "-S", "-P", str(Path(__file__).resolve()), "--probe", "--spec", "-"],
         input=json.dumps(spec),
         text=True,
         capture_output=True,

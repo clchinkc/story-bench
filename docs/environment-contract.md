@@ -104,6 +104,26 @@ the entitlement and not from a missing file. An always-deny stub and an
 accept-all stub each fail the property test (the channel is falsifiable in
 both directions).
 
+### The child's import surface is exactly what `env` declares
+
+The probe launches its child with `-S` and `-P`. Together they remove
+site-packages, the cwd and the script directory, so the child's only import
+surface is the one the driver passed in `env` — the participant's environment,
+which is the entire point of probing with it.
+
+`-S` is load-bearing and was missing. Without it the child resolved imports
+through the DRIVER's installation, so `importlib.util.find_spec("narrative_craft")`
+consulted this repo's virtualenv. On a machine where that tool is also installed
+editable into the global site-packages — as it is on the development machine, via
+a `.pth` — the sanitized world reported the tool importable and
+`tool_discovery` came back `granted`. The channel was measuring the instrument
+rather than the participant, so the isolation claim it exists to certify could
+not fail in that direction.
+
+The permissive control is unaffected: it supplies `PYTHONPATH`, which `-S`
+honours, so a planted package is still discovered. The channel therefore still
+fails in both directions, which is what makes it an instrument.
+
 Honest limit: the probe child is a DRIVER-SIDE instrument, not the participant,
 and it is handed the source path of the seam. This is runtime discipline plus
 explicit denial at the shipped Python seam, NOT a kernel or OS sandbox. A child

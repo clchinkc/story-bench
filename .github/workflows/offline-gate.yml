@@ -119,6 +119,11 @@ jobs:
           # The package is on PyPI and is now declared; the sibling path remains a developer
           # convenience, not the only source.
           #
+          # Declaring it here does NOT weaken the treatment isolation in `capability_probe`:
+          # that probe launches its child under `-S -P`, so the child sees only the environment
+          # the driver passes and never this job's site-packages. See
+          # docs/environment-contract.md.
+          #
           # Ignoring the three modules was tried and reverted. An exclusion shrinks the population
           # the gate claims to cover, and these are exactly where the scoring repairs live. ~3 GB of
           # install is the cheaper side of that trade.
