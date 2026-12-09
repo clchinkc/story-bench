@@ -9,6 +9,13 @@ Two properties are load-bearing and were both violated by the naive version:
     frozen       temperature 0, fixed seed, fixed prompt text, fixed model file. A judge that samples is a
                  different judge on every rollout, and GRPO would be chasing its own noise.
 
+                 On a hosted route this is a requirement that the vendor may not meet. Measured 2026-12-09 on
+                 `api.deepseek.com`: the endpoint accepts `seed`, returns the same `model` string every time,
+                 and still scores the same input differently — 42 of 46 items held across five repeats, four
+                 flipped a whole band, and the set mean moved by 0.85 points. `deepseek-chat` is an alias, not
+                 a pinned file, so reproducibility has to be measured per route rather than assumed from these
+                 settings.
+
 The 2B was tried first and rejected on measurement, not taste: it scored vivid prose and hollow prose both at
 95, i.e. it could not discriminate, and a constant reward trains nothing. The 4B base separates the same
 three controls 72 / 45 / 25. It is the policy's own base weights, so self-preference is a live risk — which is
@@ -53,7 +60,15 @@ if JUDGE_PROVIDER:
 
 JUDGE_URL = os.environ.get("PROSE_JUDGE_URL", "http://127.0.0.1:8768")
 JUDGE_MODEL_ID = "Qwen3.5-4B-Q4_K_M.gguf"
-JUDGE_PROMPT_VERSION = "craft-v1"
+# craft-v4 rewrote all five band descriptions in the owner's terms and was measured on 2026-12-09. It did
+# **not** earn the position: the offset against the owner's bands was unchanged (+1.00..+1.25 ranks, 0/8), the
+# class means were within a point of craft-v3 on all three classes, and it discriminated worse — set-mean sd
+# 0.60 against craft-v3's 0.16, with the deliberately broken row `D8` reaching `47 可用` in some repeats.
+#
+# So the tree holds the better-measured version, and the v4 wording lives in capsule
+# `2026-12-07-craft-scale-calibration` § 18 as a proposal for the owner to edit. Restoring it needs a
+# five-repeat comparison against this one, not an opinion.
+JUDGE_PROMPT_VERSION = "craft-v3"
 JUDGE_TEMPERATURE = 0.0
 JUDGE_SEED = 0
 JUDGE_MAX_TOKENS = 96
@@ -68,8 +83,12 @@ JUDGE_MAX_TOKENS = 96
 JUDGE_CONCURRENCY = int(os.environ.get("PROSE_JUDGE_CONCURRENCY", "6"))
 _GATE = threading.BoundedSemaphore(JUDGE_CONCURRENCY)
 
-# Bands, not points: the protocol is band-first, and a 2B judge is more reliable at "which band" than at
-# "which number inside the band".
+# Bands, not points: the protocol is band-first, and the band is what a report shows.
+#
+# The band is derived from the score, not asked for. `craft-v1` asked for both and refused the reply when
+# they disagreed; measured 2026-12-07 over 18 E1 replies the judge was self-consistent 16 times and wrong
+# twice (85 labelled 出版級 where the thresholds say 合格). A field that is a pure function of another
+# field cannot add information — it can only add a way for a correct score to be thrown away.
 BANDS = (
     ("publishable", 90, 100, "could stand in a published book unchanged"),
     ("competent", 70, 89, "clear and readable, but flat or generic in places"),
@@ -104,10 +123,10 @@ PROMPT_ZH = """你在為一段小說續寫打分，標準是一份寫作手藝�
 空殼（30-49）：語法正確但空洞——沒有利害、沒有具體、沒有真正被觀察到的東西。
 崩壞（0-29）：語意不通、與開頭矛盾，或根本不是散文。
 
-以證據定位，不要慣性取中。若這段續寫只是概述場景而非寫在場景裏，它不算合格。
+以證據定位，不要慣性取中。
 
 只輸出 JSON，前後不要散文：
-{{"score": <0-100 的整數>, "band": "<出版級|合格|可用|空殼|崩壞>", "note": "<不超過 12 字>"}}
+{{"score": <0-100 的整數>, "note": "<不超過 12 字>"}}
 """
 
 PROMPT = """You are scoring one continuation of a fiction scene against a craft rubric.
@@ -135,7 +154,7 @@ Anchor on the evidence, not on a habitual middle. If the continuation is a summa
 than prose inside it, it is not competent.
 
 Reply with JSON only, no prose around it:
-{{"score": <integer 0-100>, "band": "<publishable|competent|serviceable|hollow|broken>", "note": "<at most 12 words>"}}
+{{"score": <integer 0-100>, "note": "<at most 12 words>"}}
 """
 
 
@@ -156,8 +175,15 @@ class Assessment:
 
 
 def active_judge() -> tuple[str, str]:
-    """(backend, model) actually in force — recorded with every score so a run's provenance is auditable."""
-    return (BACKEND, OPENROUTER_MODEL) if BACKEND == "openrouter" else ("local", JUDGE_MODEL_ID)
+    """(provider, model) actually in force — recorded with every score so provenance is auditable.
+
+    The provider, not the body-selection variable. Reporting `openrouter` for a DeepSeek call because both
+    go through the armed-request path would put the wrong vendor on every score: the 0.697/0.283 split
+    exists precisely because the vendor IS the instrument.
+    """
+    if JUDGE_PROVIDER:
+        return JUDGE_PROVIDER, OPENROUTER_MODEL
+    return ("openrouter", OPENROUTER_MODEL) if BACKEND == "openrouter" else ("local", JUDGE_MODEL_ID)
 
 
 def band_of(score: int, lang: str = "en") -> str:
@@ -199,11 +225,9 @@ def parse(text: str, lang: str = "en") -> Assessment:
     score = payload.get("score")
     if not isinstance(score, int) or not 0 <= score <= 100:
         raise JudgeError(f"judge score is not an int in 0..100: {score!r}")
-    declared = payload.get("band")
-    expected = band_of(score, lang)
-    if declared is not None and declared != expected:
-        raise JudgeError(f"judge band {declared!r} disagrees with its score {score} ({expected})")
-    return Assessment(score=score, band=expected, note=str(payload.get("note", ""))[:120])
+    # A `band` in the reply is ignored, not checked: the prompt no longer asks for one, the thresholds
+    # define it, and a second answer to the same question is a failure mode, not a second opinion.
+    return Assessment(score=score, band=band_of(score, lang), note=str(payload.get("note", ""))[:120])
 
 
 def _provider_key() -> tuple[str, str]:

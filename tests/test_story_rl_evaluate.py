@@ -92,6 +92,19 @@ def test_the_sign_test_reaches_significance_only_when_nearly_everything_moves():
     assert sign_test(0, 0) == 1.0
 
 
+def test_a_unanimous_sixteen_pair_result_is_not_rounded_away_by_the_test_itself():
+    """The positive control for the rounding defect: 2/2**16 is 3.05e-05, and four decimals made it 0.0.
+
+    A p-value of exactly zero is not a very small p-value — it is the test deleting its own answer, which
+    a downstream capsule then had to explain.
+    """
+    assert sign_test(16, 0) == pytest.approx(2 * 2**-16, abs=1e-12)
+    assert sign_test(16, 0) > 0.0
+    assert sign_test(15, 1) > 0.0
+    # and the low end is unchanged, so nothing that used to read 0.03 now reads something else
+    assert sign_test(6, 0) == pytest.approx(0.03125, abs=1e-9)
+
+
 def test_the_wilson_interval_covers_the_previously_measured_corpus_rate():
     low, high = wilson(53, 80)
 

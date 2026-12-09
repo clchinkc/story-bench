@@ -1,0 +1,135 @@
+name: offline-gate
+
+# The first gate in this repo. story-bench publishes results/LEADERBOARD.md, and until now no
+# command could fail because a study manifest was incomplete. This gate is offline and free:
+# it reads manifests from disk, reads no credential, and contacts no provider.
+#
+# Scope note: it validates manifests, not the scoring code. docs/repair-register.md lists the
+# remaining defects; a defect is still unfixed after this workflow passes.
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-manifests:
+    name: validate study manifests offline
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          # A cache would be free on GitHub, but a stale validator environment is a class of
+          # failure this gate exists to exclude, so the run starts clean.
+          enable-cache: false
+
+      - name: Validate every study manifest offline
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # studies/examples/ is deliberately EXCLUDED. It is an illustrative fixture, not a
+          # preregistration: no study is run from it, and its status is "unfrozen" by design, so
+          # demanding frozen-roster fields from it would force a doc example to carry a study's
+          # evidentiary claims. A real study added under studies/ is picked up automatically.
+          mapfile -t manifests < <(
+            find studies -type f \( -name '*.yaml' -o -name '*.yml' \) \
+              -not -path 'studies/examples/*' | sort
+          )
+
+          # An empty loop would be a gate that cannot fail. Refuse instead.
+          if [ "${#manifests[@]}" -eq 0 ]; then
+            echo "::error::no study manifests found under studies/; the gate has nothing to check"
+            exit 1
+          fi
+
+          echo "validating ${#manifests[@]} manifest(s)"
+          failed=0
+          for manifest in "${manifests[@]}"; do
+            echo "::group::${manifest}"
+            # --offline is required by the validator itself; it refuses without it.
+            if ! uv run --frozen --no-dev python scripts/validate_study.py \
+                 --manifest "${manifest}" --offline; then
+              failed=1
+            fi
+            echo "::endgroup::"
+          done
+          if [ "${failed}" -ne 0 ]; then
+            echo "::error::at least one study manifest is not a complete preregistration"
+          fi
+          exit "${failed}"
+
+  # Second gate, added 2026-12-08. The manifest gate above cannot fail because a SCORING defect
+  # regressed — and the scoring repairs (R01–R05, commit 1aba68e) live in tests/, which nothing ran.
+  regression-tests:
+    name: regression tests (offline)
+    runs-on: ubuntu-latest
+    # 20 was chosen when the job installed no torch. The full suite needs the train group, and a
+    # cold torch install is minutes, not seconds.
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: false
+
+      - name: Pre-fetch the tokenizer, so the tests themselves stay offline
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # `story_rl.env` calls `get_tokenizer` on a real Qwen checkpoint. The tests run with
+          # HF_HUB_OFFLINE=1 by design — they must not reach the network — so the cache has to be
+          # warm before pytest starts. This step is the only networked one in the job, and it pulls
+          # the tokenizer and configs, never the weights.
+          uv run --frozen --with huggingface_hub python - <<'PY'
+          from huggingface_hub import snapshot_download
+          snapshot_download("Qwen/Qwen3.5-4B", allow_patterns=["tokenizer*", "*.json", "merges.txt", "vocab*"])
+          PY
+
+      - name: Run the regression suite
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # The `train` group (torch and the Tinker SDK) IS installed here. On 2026-12-08 it was
+          # deliberately left out, on a measurement that said the suite passed either way. This
+          # job's first real run, 2026-12-09, falsified that measurement by failing at collection —
+          # the right way for a measurement to be wrong.
+          #
+          # Three modules need the train stack:
+          #   - `tests/test_story_rl_pipeline.py` imports `tinker_cookbook` directly;
+          #   - `tests/test_prose_reward.py` and `tests/test_shape_a.py` import `story_rl.prose` and
+          #     `story_rl.shape_a`, which are RL dataset builders and import `tinker` themselves.
+          # The "scoring never touches the training stack" premise was simply false.
+          #
+          # `chz` was a fourth cause and a different kind of defect: imported by those modules and
+          # declared nowhere. It is now in `[project].dependencies`, so every environment has it,
+          # not just this job.
+          #
+          # `narrative_craft` was a fifth. `story_rl.prose` inserts a SIBLING CHECKOUT into
+          # `sys.path`, so the two reward tests passed only on a machine that happened to have
+          # `../narrative-craft` cloned — a dependency on a directory, expressed as a list insert.
+          # The package is on PyPI and is now declared; the sibling path remains a developer
+          # convenience, not the only source.
+          #
+          # Declaring it here does NOT weaken the treatment isolation in `capability_probe`:
+          # that probe launches its child under `-S -P`, so the child sees only the environment
+          # the driver passes and never this job's site-packages. See
+          # docs/environment-contract.md.
+          #
+          # Ignoring the three modules was tried and reverted. An exclusion shrinks the population
+          # the gate claims to cover, and these are exactly where the scoring repairs live. ~3 GB of
+          # install is the cheaper side of that trade.
+          uv run --frozen python -m pytest -q | tee /tmp/pytest.out
+
+          if grep -Eq '[0-9]+ skipped' /tmp/pytest.out; then
+            echo "::error::the suite skipped tests; a gate that skips is not covering them"
+            exit 1
+          fi

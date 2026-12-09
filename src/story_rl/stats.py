@@ -51,12 +51,20 @@ def cluster_bootstrap(
 
 
 def sign_test(improved: int, worsened: int) -> float:
-    """Exact two-sided sign test over discordant pairs; ties are excluded, not counted as success."""
+    """Exact two-sided sign test over discordant pairs; ties are excluded, not counted as success.
+
+    **Not rounded.** This function used to return `round(min(1.0, 2 * tail), 4)`, and the test's own floor
+    is `2/2**n`: at `n = 16` a unanimous result is `3.05e-5`, so four decimals returned `0.0` — the test
+    deleting the answer it exists to report. Measured 2026-11-16: a capsule published `p = 1.5e-5` beside
+    an artefact that recorded `"p": 0.0`, and the gap was this rounding, not a wrong model. Any rounding
+    here is a silent ceiling on how significant a result can look, so the exact value is returned and the
+    caller decides how to print it.
+    """
     n = improved + worsened
     if n == 0:
         return 1.0
     tail = sum(math.comb(n, k) for k in range(max(improved, worsened), n + 1)) / 2**n
-    return round(min(1.0, 2 * tail), 4)
+    return min(1.0, 2 * tail)
 
 
 def contrast(error_rate: float, breaks: int, group: int) -> float | None:

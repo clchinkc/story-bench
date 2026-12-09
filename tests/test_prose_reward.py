@@ -56,14 +56,16 @@ def test_parse_refuses_a_missing_or_out_of_range_score():
         parse('{"score": "eighty"}')
 
 
-def test_parse_refuses_a_band_that_contradicts_its_own_score():
-    with pytest.raises(JudgeError, match="disagrees"):
-        parse('{"score": 95, "band": "broken"}')
+def test_the_band_is_derived_from_the_score_in_the_requested_language():
+    assert parse('{"score": 95, "note": "ok"}').band == "publishable"
+    assert parse('{"score": 85, "note": "ok"}', "zh").band == "合格"
+    assert parse('{"score": 0}', "zh").band == "崩壞"
 
 
-def test_parse_accepts_a_matching_band_in_either_language():
-    assert parse('{"score": 95, "band": "publishable"}').band == "publishable"
-    assert parse('{"score": 95, "band": "出版級"}', "zh").band == "出版級"
+def test_a_volunteered_band_is_ignored_rather_than_believed():
+    """The v1 failure: the judge answered 85 as 出版級 and the whole score was thrown away."""
+    assert parse('{"score": 85, "band": "出版級"}', "zh").band == "合格"
+    assert parse('{"score": 95, "band": "hollow"}').band == "publishable"
 
 
 # ── the reward: veto, and a loud failure ────────────────────────────────────────────────────────────────
@@ -191,6 +193,27 @@ def test_naming_a_provider_is_enough_to_reach_the_remote_judge(monkeypatch):
 
     monkeypatch.setattr(assessor, "BACKEND", "openrouter")
     assert assessor.remote() is True
+
+
+def test_the_recorded_provider_is_the_one_that_answered(monkeypatch):
+    """A DeepSeek score must not be attributed to OpenRouter.
+
+    Both remote providers share the armed-request path, so reporting that path's name put the wrong vendor
+    on every score — and the vendor IS the instrument: identical weights scored 0.697 through OpenRouter
+    and 0.283 through api.deepseek.com.
+    """
+    from story_rl import assessor
+
+    monkeypatch.setattr(assessor, "BACKEND", "openrouter")
+    monkeypatch.setattr(assessor, "JUDGE_PROVIDER", "deepseek")
+    monkeypatch.setattr(assessor, "OPENROUTER_MODEL", "deepseek-chat")
+    assert assessor.active_judge() == ("deepseek", "deepseek-chat")
+
+    monkeypatch.setattr(assessor, "JUDGE_PROVIDER", "")
+    assert assessor.active_judge()[0] == "openrouter"
+
+    monkeypatch.setattr(assessor, "BACKEND", "local")
+    assert assessor.active_judge() == ("local", assessor.JUDGE_MODEL_ID)
 
 
 # ── deterministic guards (length, language) ────────────────────────────────────────────────────────────

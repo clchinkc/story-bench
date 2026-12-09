@@ -105,7 +105,7 @@ JUDGE_MAX_TOKENS = 16000
 # provider choose a seed.
 JUDGE_TEMPERATURE = "0"
 
-VERDICT_SCHEMA_ID = "judge-verdict-v1"
+VERDICT_SCHEMA_ID = "judge-verdict-v2"
 CRITERION_VERDICTS = ("met", "not_met", "cannot_assess")
 BETTER_OUTCOMES = ("1", "2", "tie", "cannot_assess")
 SLOTS = ("1", "2")
@@ -123,11 +123,11 @@ SUBMISSION_SCHEMA = {
             "items": {
                 "type": "object",
                 "additionalProperties": False,
-                "required": ["criterion", "verdict", "basis"],
+                "required": ["criterion", "basis", "verdict"],
                 "properties": {
                     "criterion": {"type": "string"},
-                    "verdict": {"enum": list(CRITERION_VERDICTS)},
                     "basis": {"type": "string", "minLength": 1, "maxLength": 400},
+                    "verdict": {"enum": list(CRITERION_VERDICTS)},
                 },
             },
         },
@@ -166,8 +166,8 @@ JUDGE_SYSTEM = (
     "fence:\n")
 
 JUDGE_RULES = (
-    "\n\nFor each criterion, `verdict` is one of met / not_met / cannot_assess, and `basis` names "
-    "the evidence in that submission (a short quote or a precise reason).\n"
+    "\n\nFor each criterion, `basis` names the evidence in that submission first (a short quote "
+    "or a precise reason), and then `verdict` is one of met / not_met / cannot_assess.\n"
     "`resolved` is true only when every criterion is met, false when at least one is not_met, and "
     "null when at least one is cannot_assess and none is not_met.\n"
     "`better` names the submission you would keep. If exactly one submission is resolved true, "
@@ -350,7 +350,11 @@ def judge_prompt(task, criteria, submissions, correction=None):
     for slot, text in submissions.items():
         if not isinstance(text, str) or not text.strip():
             raise JudgeError(f"submission {slot} is empty; nothing to judge")
-    system = JUDGE_SYSTEM + json.dumps(VERDICT_SCHEMA, sort_keys=True, separators=(",", ":")) + (
+    # sort_keys=False: the schema is shown to the model as a contract, and a key's POSITION is
+    # part of that contract. Sorting alphabetically put "basis" before "verdict" by accident,
+    # which made the authored order unobservable and the reorder in this file cosmetic.
+    # With insertion order preserved, `required` and `properties` say the same thing.
+    system = JUDGE_SYSTEM + json.dumps(VERDICT_SCHEMA, sort_keys=False, separators=(",", ":")) + (
         JUDGE_RULES)
     parts = [
         f"TASK: {task.get('task_id')} ({task.get('task_type')})",

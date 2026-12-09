@@ -1,3 +1,19 @@
+# HISTORICAL — legacy benchmark settings.
+#
+# This file is frozen historical data, and it is not a current authority for
+# anything it declares:
+#   - `benchmark.total_tasks` (20) and `benchmark.task_distribution` (5 task
+#     types) describe the benchmark as it was, not as it is. The task inventory
+#     is the tree at `dataset/tasks/` (9 families today, several of them added
+#     after this file was written); derive it from that directory, never here.
+#   - `paths`, `scoring`, `output` and `logging` are read by `load_config()` in
+#     `src/utils.py`, which returns them under the `settings` key — and no caller
+#     indexes that key. Only `config["models"]` is consumed downstream.
+#
+# Kept rather than deleted because the legacy runner and its frozen results are
+# preserved (README: "Current authority"). The current contracts live in
+# `docs/experiment-contract.md` and `config/arms.yaml`.
+
 # Global Settings for Story Theory Benchmark
 
 project:

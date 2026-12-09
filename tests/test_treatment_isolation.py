@@ -515,6 +515,30 @@ def test_probe_denial_is_behavioral_not_schema_only(driver_probe_env):
 
 
 # --------------------------------------------------------------------------
+# F-07 (AC-2e): the import channel measures the PARTICIPANT, not the driver.
+# --------------------------------------------------------------------------
+def test_import_channel_measures_the_participant_not_the_driver(driver_probe_env):
+    """The probe child must start without site-packages. The assertion above is the
+    symptom; this is the invariant behind it.
+
+    Without -S the child resolved imports through the DRIVER's installation. That makes
+    the assertion pass or fail depending on what happens to be installed on the machine,
+    which is the wrong failure mode twice over: it can go red on a healthy checkout and
+    green on a broken one. Asserting the interpreter flag keeps it honest everywhere.
+    """
+    sanitized, _ = driver_probe_env(permissive=False)
+    assert sanitized["isolated"] is True
+
+    # The red control uses the same child, so isolation is not a property of the world:
+    # whatever the child can reach, it reaches because `env` let it. A planted package is
+    # still discovered under PYTHONPATH, so -S removes site-packages without severing the
+    # channel the other direction depends on.
+    permissive, _ = driver_probe_env(permissive=True)
+    assert permissive["isolated"] is True
+    assert "import:" in permissive["channels"]["tool_discovery"]["detail"]
+
+
+# --------------------------------------------------------------------------
 # F-01 (conditions repair 1, AC-1a..d): the three-world behavioural property.
 # --------------------------------------------------------------------------
 PATH_PROBE_CHANNELS = ("filesystem_escape", "source_inspection", "inherited_settings")

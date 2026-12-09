@@ -19,7 +19,14 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from measurement_contract import PROTOCOL, digest, identity, project_report, cost_summary
+from measurement_contract import (
+    PROTOCOL,
+    cost_summary,
+    digest,
+    identity,
+    project_report,
+    validate_evaluation_row,
+)
 
 from utils import get_project_root, load_all_tasks
 
@@ -63,6 +70,15 @@ class EvaluationRecord:
     error: str | None = None
 
 
+# THE LEGACY REFUSAL, SAID ONCE. Twelve stubs raised the same sentence spelled out in
+# full, so a change to the remedy had to be made twelve times, and the tests that pin it
+# could only match the whole string. One constant is what makes the sentence a fact.
+LEGACY_DISABLED = (
+    "Legacy mutation/cache/ranking disabled; "
+    "use explicit assignment manifest and append-only records"
+)
+
+
 class ResultsDatabase:
     """
     JSON-based results database for the benchmark.
@@ -91,6 +107,16 @@ class ResultsDatabase:
             db_path = get_project_root() / "results" / "benchmark_results.json"
         self.db_path = Path(db_path)
         self._data: dict[str, Any] = self._load_or_create()
+        # The corpus that pre-dates this contract, frozen at load. A row is held to the
+        # contract because it EXISTS, not because it carries the key the contract is named
+        # by: filtering on `protocol` alone let one deleted key walk a forbidden row past the
+        # guard and brick the file on the next write. A row that is not in this set and does
+        # not carry `protocol` is refused.
+        self._legacy_record_ids = frozenset(
+            row.get("record_id")
+            for row in self._data.get("evaluations", [])
+            if isinstance(row, dict)
+        )
 
     def _load_or_create(self) -> dict[str, Any]:
         """Load existing database or create new one."""
@@ -124,7 +150,7 @@ class ResultsDatabase:
         return self._empty_db()
 
     def _save(self, *args, **kwargs):
-        raise ValueError("Legacy mutation/cache/ranking disabled; use explicit assignment manifest and append-only records")
+        raise ValueError(LEGACY_DISABLED)
 
     def _update_metadata(self):
         """Keep the recorded spend as-is here; the measurement report computes its own ledger."""
@@ -139,16 +165,16 @@ class ResultsDatabase:
     # =========== Query Methods ===========
 
     def get_existing_generations(self, *args, **kwargs):
-        raise ValueError("Legacy mutation/cache/ranking disabled; use explicit assignment manifest and append-only records")
+        raise ValueError(LEGACY_DISABLED)
 
     def get_existing_evaluations(self, *args, **kwargs):
-        raise ValueError("Legacy mutation/cache/ranking disabled; use explicit assignment manifest and append-only records")
+        raise ValueError(LEGACY_DISABLED)
 
     def get_missing_generations(self, *args, **kwargs):
-        raise ValueError("Legacy mutation/cache/ranking disabled; use explicit assignment manifest and append-only records")
+        raise ValueError(LEGACY_DISABLED)
 
     def get_missing_evaluations(self, *args, **kwargs):
-        raise ValueError("Legacy mutation/cache/ranking disabled; use explicit assignment manifest and append-only records")
+        raise ValueError(LEGACY_DISABLED)
 
     def get_generation(self, task_id, model, sample=0, *, condition, assignment_manifest):
         # A lookup is a cache hit only against the complete current manifest.
@@ -181,6 +207,15 @@ class ResultsDatabase:
             try:
                 self._data = self._reload()
                 self.get_results_summary()
+                if kind == "evaluations":
+                    record = validate_evaluation_row(
+                        record,
+                        path=f"evaluations[{len(self._data['evaluations'])}]",
+                        assignment_manifest=self.assignment_manifest,
+                        pool_has_repaired=bool(self.assignment_manifest) or any(
+                            row.get("protocol") == PROTOCOL for row in self._data["evaluations"]
+                        ),
+                    )
                 existing = [r for k in ("generations", "evaluations") for r in self._data[k] if r["record_id"] == record.get("record_id")]
                 if existing:
                     if len(existing) == 1 and digest(existing[0]) == digest(record) and existing[0] in self._data[kind]:
@@ -194,7 +229,25 @@ class ResultsDatabase:
                 fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
 
     def _save_unlocked(self) -> None:
-        """Save database to disk (assumes lock is already held)."""
+        """Save database to disk (assumes lock is already held).
+
+        `add_record` validates the row it is given, but that guards a method, not the file:
+        anything holding `_data` can append a forbidden row and call this. Re-checking the
+        evaluation rows here is the write-side equivalent of a type-checked boundary, and it
+        costs nothing extra because `_data` is already in memory.
+        """
+        # Every row this writer did not inherit is held to the contract, whatever it says
+        # about itself. A row that pre-dates the contract is identified by having been in the
+        # file when it was opened, not by carrying the key the contract is named by.
+        for index, row in enumerate(self._data["evaluations"]):
+            if row.get("record_id") in self._legacy_record_ids:
+                continue
+            validate_evaluation_row(
+                row,
+                path=f"evaluations[{index}]",
+                assignment_manifest=self.assignment_manifest,
+                pool_has_repaired=True,
+            )
         self._data["last_updated"] = datetime.now().isoformat()
         self._update_metadata()
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
@@ -215,10 +268,10 @@ class ResultsDatabase:
             raise
 
     def remove_failed_generations(self, *args, **kwargs):
-        raise ValueError("Legacy mutation/cache/ranking disabled; use explicit assignment manifest and append-only records")
+        raise ValueError(LEGACY_DISABLED)
 
     def remove_failed_evaluations(self, *args, **kwargs):
-        raise ValueError("Legacy mutation/cache/ranking disabled; use explicit assignment manifest and append-only records")
+        raise ValueError(LEGACY_DISABLED)
 
     def add_generations_batch(self, records):
         for record in records:
@@ -231,10 +284,10 @@ class ResultsDatabase:
     # =========== Analysis Methods ===========
 
     def get_aggregated_score(self, *args, **kwargs):
-        raise ValueError("Legacy mutation/cache/ranking disabled; use explicit assignment manifest and append-only records")
+        raise ValueError(LEGACY_DISABLED)
 
     def get_score_breakdown(self, *args, **kwargs):
-        raise ValueError("Legacy mutation/cache/ranking disabled; use explicit assignment manifest and append-only records")
+        raise ValueError(LEGACY_DISABLED)
 
     def get_results_summary(self, assignment_manifest=None):
         """Fixed-assignment offline projection; legacy success-only ranking is disabled."""
@@ -245,10 +298,10 @@ class ResultsDatabase:
         return "# Measurement report (unvalidated diagnostics)\n\n" + json.dumps(report, ensure_ascii=False, indent=2) + "\n"
 
     def get_task_analysis(self, *args, **kwargs):
-        raise ValueError("Legacy mutation/cache/ranking disabled; use explicit assignment manifest and append-only records")
+        raise ValueError(LEGACY_DISABLED)
 
     def generate_task_analysis_md(self, *args, **kwargs):
-        raise ValueError("Legacy mutation/cache/ranking disabled; use explicit assignment manifest and append-only records")
+        raise ValueError(LEGACY_DISABLED)
 
     def print_status(self):
         print(json.dumps({"protocol": self._data.get("protocol", "legacy-unqualified"),
@@ -257,7 +310,7 @@ class ResultsDatabase:
                           "measurement": "Explicit repaired assignment manifest required"}, indent=2))
 
     def rebuild_from_yaml(self, *args, **kwargs):
-        raise ValueError("Legacy mutation/cache/ranking disabled; use explicit assignment manifest and append-only records")
+        raise ValueError(LEGACY_DISABLED)
 
 
 # =========== Helper Functions ===========
