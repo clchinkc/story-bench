@@ -79,6 +79,20 @@ jobs:
         with:
           enable-cache: false
 
+      - name: Pre-fetch the tokenizer, so the tests themselves stay offline
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # `story_rl.env` calls `get_tokenizer` on a real Qwen checkpoint. The tests run with
+          # HF_HUB_OFFLINE=1 by design — they must not reach the network — so the cache has to be
+          # warm before pytest starts. This step is the only networked one in the job, and it pulls
+          # the tokenizer and configs, never the weights.
+          uv run --frozen --with huggingface_hub python - <<'PY'
+          from huggingface_hub import snapshot_download
+          snapshot_download("Qwen/Qwen3.5-4B", allow_patterns=["tokenizer*", "*.json", "merges.txt", "vocab*"])
+          PY
+
       - name: Run the regression suite
         shell: bash
         run: |
@@ -98,6 +112,12 @@ jobs:
           # `chz` was a fourth cause and a different kind of defect: imported by those modules and
           # declared nowhere. It is now in `[project].dependencies`, so every environment has it,
           # not just this job.
+          #
+          # `narrative_craft` was a fifth. `story_rl.prose` inserts a SIBLING CHECKOUT into
+          # `sys.path`, so the two reward tests passed only on a machine that happened to have
+          # `../narrative-craft` cloned — a dependency on a directory, expressed as a list insert.
+          # The package is on PyPI and is now declared; the sibling path remains a developer
+          # convenience, not the only source.
           #
           # Ignoring the three modules was tried and reverted. An exclusion shrinks the population
           # the gate claims to cover, and these are exactly where the scoring repairs live. ~3 GB of
