@@ -302,6 +302,16 @@ def _retry_after(exc: urllib.error.HTTPError) -> float | None:
         return None
 
 
+def complete(prompt: str) -> str:
+    """One raw completion from whichever provider is configured.
+
+    This is the transport, not the scorer. It exists so an instrument that is *not* the absolute-band judge —
+    a pairwise comparison, a reasoning probe — can reuse the same provider, retries and route check instead of
+    importing `_post_openrouter` and thereby depending on a private name.
+    """
+    return _post_openrouter(prompt)["choices"][0]["message"]["content"]
+
+
 def parse_with_retry(opening: str, continuation: str, lang: str) -> Assessment:
     """Ask again when the reply does not parse. A malformed answer is not a broken instrument."""
     last: Exception | None = None
