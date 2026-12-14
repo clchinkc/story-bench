@@ -166,12 +166,19 @@ Three operational consequences, all load-bearing:
 
 ## Open
 
-- **The judge prefers v10 and its owner does not.** On the authority route v10 beats v9 32-0-1
-  (`p = 4.7e-10`); on a blind read of ten pairs the owner preferred `w1` over v10 four times and v10
-  never. These are different questions — prose against a fixed earlier checkpoint, versus two arms posed
-  side by side — and both readings are correct about what they measured. They point opposite ways about
-  whether v10 is the model to ship, and the human reading is the one that decides. Nothing in this
-  document should be read as overruling it.
+- **Settled 2026-12-14: the judge prefers v10 and its owner does not, both decisively.** On the authority
+  route the judge prefers v10 over v9 **32-0-1** (`p = 4.7e-10`). Asked the same question pairwise on
+  twenty cross-arm pairs, the owner prefers **v9 13-2** (`p = 0.0074`) — the opposite direction, at
+  comparable strength. Length is not the explanation: eleven of the fifteen decisions took the longer
+  side, but four took v9 while it was the *shorter* one and v10 never won while shorter.
+
+  This is why the reward line is closed rather than tuned. A policy optimised against a proxy that ranks
+  the wrong text highest drifts toward what that proxy rewards; the owner's diagnosis of the result was
+  **modal collapse caused by reward hacking**. The misalignment is measured here; the collapse is
+  attributed to it — no final-run generation was scored by both the judge and the owner, so the middle of
+  that chain is reasoned, not measured.
+
+  **Do not train against this judge.** `$5.00` was approved and never spent.
 - **A human has now read two paired rounds. Neither establishes a preference; the second is the one whose
   design holds.** Round 1 (2026-11-15 sheet, `base` vs `trained`): base 5, trained 2, one tie, two
   "neither", `p=0.45` — but the seed put `base` on the A side in 6 of 10 pairs while the owner chose A in
