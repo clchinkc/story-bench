@@ -45,6 +45,9 @@ TASK_TOKEN_CONFIG = {
 # OpenRouter handles mapping reasoning.max_tokens to effort levels automatically for all models.
 REASONING_MODELS = [
     # Anthropic
+    "anthropic/claude-haiku-5.5",
+    "anthropic/claude-opus-5.5",
+    "anthropic/claude-sonnet-5.5",
     "anthropic/claude-haiku-4.5",
     "anthropic/claude-opus-4.5",
     "anthropic/claude-sonnet-4",
@@ -118,17 +121,20 @@ class LLMClient:
         temperature: float = 0.7,
         max_tokens: int = 2000,
         max_reasoning_tokens: int | None = None,
+        response_format: dict | None = None,
         retry_attempts: int = 3,
         retry_delay: int = 5,
     ) -> LLMResponse:
         """Make an LLM API call with retry logic.
 
         Args:
-            model: Model identifier (e.g., "anthropic/claude-haiku-4.5")
+            model: Model identifier (e.g., "anthropic/claude-haiku-5.5")
             messages: List of message dicts with "role" and "content"
             temperature: Sampling temperature (0.0-2.0)
             max_tokens: Maximum tokens for completion
             max_reasoning_tokens: Optional limit for reasoning tokens
+            response_format: Optional OpenAI-style structured-output payload
+                (e.g. {"type": "json_schema", ...}); omitted when None.
             retry_attempts: Number of retry attempts on failure
             retry_delay: Base delay between retries (exponential backoff)
 
@@ -145,6 +151,8 @@ class LLMClient:
             "temperature": temperature,
             "max_tokens": max_tokens,
         }
+        if response_format is not None:
+            request_kwargs["response_format"] = response_format
 
         extra_body = {}
 

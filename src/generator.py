@@ -99,27 +99,20 @@ class GeneratorConfig:
 class PromptBuilder:
     """Builds prompts for different task types."""
 
-    SYSTEM_PROMPT_TEMPLATE = """You are a professional storyteller who writes CONCISE, focused narratives.
+    SYSTEM_PROMPT_TEMPLATE = """You are a professional storyteller who writes concise, focused narratives.
 
-=== CRITICAL CONSTRAINTS ===
+TOKEN LIMITS:
+- Reasoning: {max_reasoning_tokens} tokens
+- Story output: {output_tokens} tokens
 
-**TOKEN BUDGET (for reasoning models):**
-- Reasoning: {max_reasoning_tokens} tokens MAX for thinking
-- Output: {output_tokens} tokens MAX for story
-- If you use all tokens on reasoning without output, you FAIL
+WORD COUNT:
+- The task specifies a word count range (e.g., 400-600 words).
+- Stay within the range; do not exceed the maximum.
 
-**WORD COUNT IS A HARD REQUIREMENT:**
-- The task specifies a word count range (e.g., 400-600 words)
-- EXCEEDING THE MAXIMUM IS AN AUTOMATIC FAILURE
-- Count your words as you write. Stop when you reach the limit.
-- Better to be slightly under than over
-
-**OUTPUT FORMAT:**
-- Output ONLY story content - NO headers, labels, beat markers, or explanations
+OUTPUT FORMAT:
+- Output only story content - no headers, labels, beat markers, or explanations
 - Write continuous narrative prose only
-- Maintain character voice, setting, and tone consistency
-
-IMPORTANT: Plan your word budget BEFORE writing. Keep reasoning brief."""
+- Maintain character voice, setting, and tone consistency"""
 
     @classmethod
     def build_system_prompt(cls, task_type: str) -> str:
@@ -283,7 +276,7 @@ Output ONLY the revised segment (no explanation of what you changed). If the seg
         )
 
         min_wc, max_wc = constraints["word_count"]
-        prompt = f"""=== WORD LIMIT: {min_wc}-{max_wc} WORDS (DO NOT EXCEED {max_wc}) ===
+        prompt = f"""Word count: {min_wc}-{max_wc} words
 
 Continue this story according to the {task["theory"]} framework.
 
@@ -293,7 +286,7 @@ STORY OPENING:
 Current beat: {opening["current_beat"]}
 Continue through these beats: {", ".join(constraints["next_beats"])}
 
-=== CHECKLIST (satisfy ALL requirements) ===
+=== CHECKLIST (satisfy all requirements) ===
 
 MUST INCLUDE (ensure each appears in your continuation):
 {must_include}
@@ -303,8 +296,6 @@ MUST NOT INCLUDE (avoid these completely):
 
 [_] Tone: {constraints["tone"]}
 [_] Ending: {constraints["ending_requirement"]}
-
-⚠️ WORD COUNT: {min_wc}-{max_wc} words. Count as you write. Stop at {max_wc}.
 
 Output ONLY the story continuation as continuous prose."""
         return prompt
@@ -316,7 +307,7 @@ Output ONLY the story continuation as continuous prose."""
         target = task["target_requirements"]
 
         min_wc, max_wc = target["word_count"]
-        prompt = f"""=== WORD LIMIT: {min_wc}-{max_wc} WORDS (DO NOT EXCEED {max_wc}) ===
+        prompt = f"""Word count: {min_wc}-{max_wc} words
 
 Rewrite this story from {task["from_theory"]} structure to {task["to_theory"]} structure.
 
@@ -332,8 +323,6 @@ Required beats: {", ".join(target["beats"])}
 REQUIREMENTS:
 - Preserve these elements: {", ".join(target["preserve"])}
 - Tone: {target.get("tone", "Maintain original tone")}
-
-⚠️ WORD COUNT: {min_wc}-{max_wc} words. Exceeding {max_wc} words is FAILURE.
 
 Output ONLY the rewritten story."""
         return prompt
@@ -365,7 +354,7 @@ Output ONLY the rewritten story."""
             f"  - {c['type']}: {c['requirement'].strip()}" for c in cross_constraints
         )
 
-        prompt = f"""=== HARD WORD LIMIT: {min_words}-{max_words} WORDS (DO NOT EXCEED {max_words}) ===
+        prompt = f"""Word count: {min_words}-{max_words} words
 
 Write these connected beats following the {task["theory"]}:
 
@@ -375,15 +364,14 @@ STORY CONTEXT:
 - Central Conflict: {context["central_conflict"].strip()}
 - Tone: {context["tone"]}
 
-=== WORD BUDGET ===
-Total: {min_words}-{max_words} words MAXIMUM
+WORD COUNT:
+Total: {min_words}-{max_words} words
 Per beat: ~{words_per_beat_min}-{words_per_beat_max} words each
-⚠️ COUNT YOUR WORDS. Stop at {max_words}. Going over = AUTOMATIC FAILURE.
 
 === BEATS TO GENERATE ===
 {beats_text}
 
-=== CROSS-BEAT CONSTRAINTS (must satisfy ALL) ===
+=== CROSS-BEAT CONSTRAINTS (must satisfy all) ===
 {constraints_text}
 
 === OUTPUT FORMAT ===
@@ -566,8 +554,8 @@ class BenchmarkGenerator:
         if models is None:
             # Default models - one from each tier
             models = [
-                "anthropic/claude-sonnet-4",  # Strong tier
-                "anthropic/claude-3-5-haiku",  # Cheap tier
+                "anthropic/claude-sonnet-5.5",  # Strong tier
+                "anthropic/claude-haiku-5.5",  # Cheap tier
             ]
 
         if samples_per_task is None:

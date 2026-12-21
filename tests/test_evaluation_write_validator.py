@@ -66,7 +66,7 @@ def test_judge_identity_versioned_or_hashed_accepted(tmp_path, identity):
     assert validate_evaluation_row(row) is row
 
 
-@pytest.mark.parametrize("identity", ["fake-judge", "anthropic/claude-haiku-4.5", "", None])
+@pytest.mark.parametrize("identity", ["fake-judge", "anthropic/claude-haiku-5.5", "", None])
 def test_bare_judge_alias_refused(tmp_path, identity):
     row = _load(tmp_path, _row(judge_snapshot=identity))
     with pytest.raises(ValueError, match=r"judge_snapshot"):
@@ -75,7 +75,7 @@ def test_bare_judge_alias_refused(tmp_path, identity):
 
 def test_bare_evaluator_model_alias_refused(tmp_path):
     row = _load(tmp_path, _row(judge_snapshot="judge/model@2026-09-21",
-                               evaluator_model="anthropic/claude-haiku-4.5"))
+                               evaluator_model="anthropic/claude-haiku-5.5"))
     with pytest.raises(ValueError, match=r"evaluator_model"):
         validate_evaluation_row(row)
 

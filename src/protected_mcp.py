@@ -51,6 +51,80 @@ SPECIALIZED_TOOL_NAMES: tuple[str, ...] = (
     "nc.critique_packet",
     "nc.critique_ingest",
 )
+TOOL_DESCRIPTIONS: dict[str, str] = {
+    "workspace.list": (
+        "Read-only listing of the files the episode entitlement permits, each with path, "
+        "kind, size and sha256. Optional {scope} limits the listing to a path prefix. "
+        "Returns {entries, count}. Use workspace.read to inspect content."
+    ),
+    "workspace.read": (
+        "Read-only read of one permitted file by {path} (required). Optional {max_bytes} "
+        "truncates the returned text and sets truncated. Returns path, sha256, text, bytes "
+        "and truncated. A path outside the entitlement or a missing file returns a typed "
+        "status=refused result with no bytes."
+    ),
+    "workspace.search": (
+        "Read-only literal text search of the permitted files for {query} (required). "
+        "Optional {scope} narrows the path prefix and {max_hits} (default 50) bounds the "
+        "returned hits. Returns matching path, line, text and sha256; truncated is true when "
+        "max_hits stopped the scan."
+    ),
+    "workspace.frontier": (
+        "Read-only read of the current frontier with no arguments: package status, checks, "
+        "accepted revision, accepted-state fingerprint and pending owner waves. ADVANCE is a "
+        "read reached through this tool or workspace.observe {revision}; there is no advance "
+        "phase or mutation."
+    ),
+    "workspace.authorities": (
+        "Read-only read of the authority families: models, source status, decisions, "
+        "evaluations and proof families. Optional {kind} narrows the read to one authority "
+        "family. Returns the same facts the specialized namespace surfaces."
+    ),
+    "workspace.observe": (
+        "Read-only observation record at {revision} (required integer), including any last "
+        "rejection. This is the read for ADVANCE at a named revision; it is not a mutation "
+        "and is not a workspace.propose phase."
+    ),
+    "workspace.propose": (
+        "The only mutation channel. Runs exactly one native loop phase per call, selected by "
+        "the closed {phase} enum, and re-applies authorization, currentness, scope, "
+        "proof-admission and accepted-byte-preservation checks on every call. Required fields "
+        "by phase: genesis source + owner_wave_ref; author-source source + subject; setup "
+        "packet_kind; frame move; realize move + owner_wave_ref; prove candidate_bundle + "
+        "evidence_kind + evidence; resume move + candidate_bundle + proof_evaluation; "
+        "reconcile move + candidate_bundle + proof_evaluation + owner_wave_ref. setup "
+        "packet_kind is semantic, critique or character; prove evidence_kind is proof-draft, "
+        "critique-findings, character-evidence or schema-validation; moves are plan-change, "
+        "character-change, scene-draft, scene-revision, story-model-correction or publish. "
+        "frame and realize also accept writes as {path, base} entries plus optional subject "
+        "and rationale. A refusal returns status=refused with a typed code and is not "
+        "completion."
+    ),
+    "nc.ground": (
+        "Specialized convenience read (arms C/D only): returns the current models and "
+        "decisions from workspace.authorities. Read-only; the same facts are available "
+        "through workspace.authorities. Absent in arms A/B."
+    ),
+    "nc.proof_families": (
+        "Specialized convenience read (arms C/D only): returns the proof families from "
+        "workspace.authorities. Read-only. Absent in arms A/B."
+    ),
+    "nc.plan_candidate": (
+        "Specialized convenience read (arms C/D only): returns the Plan model from "
+        "workspace.authorities with kind=plan. Read-only. Absent in arms A/B."
+    ),
+    "nc.critique_packet": (
+        "Specialized convenience action (arms C/D only): requests a critique setup packet by "
+        "calling workspace.propose with phase=setup, packet_kind=critique and optional "
+        "{subject, move}. It follows the same host packet storage and proposal checks; use "
+        "workspace.propose for the full contract. Absent in arms A/B."
+    ),
+    "nc.critique_ingest": (
+        "Specialized convenience action (arms C/D only): submits critique-findings evidence "
+        "by calling workspace.propose with phase=prove, evidence_kind=critique-findings and "
+        "{candidate_bundle, evidence}. The same proposal refusals apply. Absent in arms A/B."
+    ),
+}
 BASIC_INPUT_SCHEMAS: dict[str, dict[str, Any]] = {
     "workspace.list": {"type": "object", "properties": {"scope": {"type": "string"}}, "additionalProperties": False},
     "workspace.read": {
@@ -91,6 +165,10 @@ def basic_inventory(*, specialized: bool = False) -> dict[str, Any]:
         "protocol_version": MCP_PROTOCOL_VERSION,
         "tool_names": names,
         "input_schemas": schemas,
+        "tool_descriptions": {name: TOOL_DESCRIPTIONS[name] for name in BASIC_TOOL_NAMES},
+        "specialized_tool_descriptions": (
+            {name: TOOL_DESCRIPTIONS[name] for name in SPECIALIZED_TOOL_NAMES} if specialized else {}
+        ),
         "specialized_tool_names": list(SPECIALIZED_TOOL_NAMES) if specialized else [],
         "latency_budget_ms": LATENCY_BUDGET_MS,
     }
@@ -441,7 +519,11 @@ class ProtectedMcpServer:
             return None
         if method == "tools/list":
             tools = [
-                {"name": tool, "inputSchema": BASIC_INPUT_SCHEMAS.get(tool, {"type": "object"})}
+                {
+                    "name": tool,
+                    "description": TOOL_DESCRIPTIONS[tool],
+                    "inputSchema": BASIC_INPUT_SCHEMAS.get(tool, {"type": "object"}),
+                }
                 for tool in self.tool_names()
             ]
             return {"jsonrpc": "2.0", "id": request_id, "result": {"tools": tools}}

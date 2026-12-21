@@ -221,7 +221,7 @@ no separability may be published.
 
 ## Arm-B package and separability
 
-The versioned portable package at src/arm_b_package/ (arm-b-v1) is loaded through
+The versioned portable package at src/arm_b_package/ (arm-b-v2) is loaded through
 importlib.resources from the anchor src/arm_b_package; manifest.json is closed,
 digest-bound and carries a per-edit derivation log whose capabilityDelta objects
 pass the closed acceptance rule. The verdict is SEPARABLE_BY_CONTRACT: the
@@ -230,3 +230,11 @@ derivation mapping. It is NOT demonstrated: separability becomes an observed
 result only when the matched task reaches a native accepted transition through
 the basic MCP with the specialized namespace absent. No separability claim is
 published here.
+
+Arm-b-v2 keeps the v1 skill bytes untouched and corrects the ADVANCE read
+(workspace.observe {revision} / workspace.frontier {}) and the per-phase
+required proposal field names. The MCP tool descriptions are part of the equal
+basic inventory, and the model snapshot is re-pinned to
+claude-sonnet-5-5@frozen-2026-12; these are measurement-protocol changes, so a
+fresh baseline is required before comparing new results with earlier runs (see
+docs/rebaseline-2026-12-21.md).

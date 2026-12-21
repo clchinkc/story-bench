@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "packageVersion": "arm-b-v1",
+  "packageVersion": "arm-b-v2",
   "armBSkillOnlyClaim": true,
   "sourceSkill": {
     "identity": "narrative-craft-packaged-skill",
@@ -9,8 +9,8 @@
     "installedAt": "narrative_craft/data/skill/SKILL.md",
     "nativeBinding": "286b006f9712d3084b83c111bc012963088b7afc"
   },
-  "instructionFile": "v1/SKILL.md",
-  "instructionSha256": "828032de81ee8642c5bf07e33ef2789c1ef30092ab782a0d36a2877d0d728102",
+  "instructionFile": "v2/SKILL.md",
+  "instructionSha256": "6b23fbafa12fd8baa041a77edf86905743216e2b1c74580cd2f5eff81a752568",
   "deliveryChannel": "host-treatment-packet",
   "hostServicesEqualInAllArms": [
     "owner-wave answering by the labeled simulated-author fixture",
@@ -365,6 +365,38 @@
         "kind": "none",
         "reference": null,
         "reason": "The diagnostic is derived and outside the matched task; no matched-task capability changes.",
+        "hostServiceEqualInAllArms": true,
+        "removesMatchedTaskStep": false,
+        "parentAcceptanceRef": null
+      }
+    },
+    {
+      "id": "D24",
+      "kind": "treatment-correction",
+      "source": "audit finding 1: SKILL.md ADVANCE wording disagreed with the basic inventory",
+      "basicOperation": "workspace.observe {revision}|workspace.frontier {}",
+      "change": "Rewrote the ADVANCE paragraph to name workspace.observe {revision} and workspace.frontier {} explicitly; there is still no advance phase.",
+      "mechanismPreserved": "ADVANCE (read)",
+      "capabilityDelta": {
+        "kind": "none",
+        "reference": null,
+        "reason": "The package now names the existing read operation; no participant capability is added or removed.",
+        "hostServiceEqualInAllArms": true,
+        "removesMatchedTaskStep": false,
+        "parentAcceptanceRef": null
+      }
+    },
+    {
+      "id": "D25",
+      "kind": "treatment-correction",
+      "source": "audit finding 2: required field names were missing from the phase descriptions",
+      "basicOperation": "workspace.propose phase field contract",
+      "change": "Listed the required field names per phase from authority_boundary.REQUIRED_FIELDS and WAVE_PHASES: genesis source+owner_wave_ref, author-source source+subject, setup packet_kind, frame move, realize move+owner_wave_ref, prove candidate_bundle+evidence_kind+evidence, resume move+candidate_bundle+proof_evaluation, reconcile move+candidate_bundle+proof_evaluation+owner_wave_ref.",
+      "mechanismPreserved": "CHOOSE/FRAME/PROVE (proposal contract)",
+      "capabilityDelta": {
+        "kind": "none",
+        "reference": null,
+        "reason": "The package restates fields the authority layer already enforces; no capability changes.",
         "hostServiceEqualInAllArms": true,
         "removesMatchedTaskStep": false,
         "parentAcceptanceRef": null

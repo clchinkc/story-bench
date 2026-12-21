@@ -8,7 +8,7 @@ harness:
   # The frozen isolation flag set (ADR-023 D015 precedent). {tools} is always
   # the empty string and {mcp_config} is the explicit protected config path.
   argv_template: ["claude", "-p", "--tools", "", "--setting-sources", "", "--strict-mcp-config", "--mcp-config", "{mcp_config}", "--no-session-persistence", "--model", "{model}"]
-  model_snapshot: "claude-sonnet-4-5@frozen-2026-09"
+  model_snapshot: "claude-sonnet-5-5@frozen-2026-12"
   reasoning_effort: "medium"
   temperature: 0.0
   seed: 20260924
@@ -52,8 +52,8 @@ specialized_mcp:
 
 treatment_packet:
   channel: "host-treatment-packet"
-  arm_b_package_version: "arm-b-v1"
-  arm_b_instruction_file: "src/arm_b_package/v1/SKILL.md"
+  arm_b_package_version: "arm-b-v2"
+  arm_b_instruction_file: "src/arm_b_package/v2/SKILL.md"
 
 equalisation:
   information_entitlement: "identical"
@@ -68,6 +68,6 @@ logging:
 
 arms:
   A: {instruction_treatment: "off", specialized_tools: "off"}
-  B: {instruction_treatment: "arm-b-v1", specialized_tools: "off", treatment_packet: "arm-b-v1"}
+  B: {instruction_treatment: "arm-b-v2", specialized_tools: "off", treatment_packet: "arm-b-v2"}
   C: {instruction_treatment: "off", specialized_tools: "on"}
-  D: {instruction_treatment: "arm-b-v1", specialized_tools: "on", treatment_packet: "arm-b-v1"}
+  D: {instruction_treatment: "arm-b-v2", specialized_tools: "on", treatment_packet: "arm-b-v2"}
