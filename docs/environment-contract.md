@@ -31,7 +31,7 @@ hooks, no permissions and no skills. `--strict-mcp-config` with the explicit
 protected config forbids every MCP server except the basic protected one; the
 ambient untracked story-bench/.mcp.json (a network server) is never loaded.
 
-**G1 amendment (owner decided D052, 2026-12-24).** The flag set above denies
+**G1 amendment (owner decisions D051-D053, 2026-12-24).** The flag set above denies
 the protected MCP tool when `--print` has no interactive permission prompt
 (D047). The amended host argv adds a single, arm-independent explicit permission
 for the basic protected MCP:
@@ -44,8 +44,8 @@ from settings, hooks or inherited skill files. The probe that resolved G1 used
 both the wildcard form and the exact `workspace_list` tool name. The G1
 amendment changes only this permission surface; the tool set remains defined by
 `--tools ""`, `--strict-mcp-config` and the protected config. The owner
-dissolved the separate target-Claude requirement for this task (D053); no
-target-Claude harness claim is made. Evidence is recorded in the vault capsule
+dissolved the requirement to target Claude/Anthropic for this task (D052/D053);
+no target-Claude harness claim is made. Evidence is recorded in the vault capsule
 `2026-12-20-claude-api-scan-fixes` (`06-VALIDATION.md`, D051-D053).
 
 ## Project-setting-source census (PS1)
@@ -227,7 +227,7 @@ called `mcp__story-bench-protected-mcp__workspace_list`; the tool returned
 `{count: 2, entries: [.narrative/state.json, hello.txt]}`. Without the grant the
 same CLI returned `TOOL_UNAVAILABLE` (D047). This resolves the harness-channel
 question in favour of (i) for the DeepSeek-backed harness. Per owner decision
-D053 the requirement to use Anthropic/target-Claude for this task is dissolved;
+D052/D053 the requirement to use Anthropic/target-Claude for this task is dissolved;
 no target-Claude measurement is required or claimed. Treatment separability,
 provider prices/ledger/transport (W3b2), and all other paid/human/empirical
 gates remain; no model-backed study may start until those gates pass. Evidence

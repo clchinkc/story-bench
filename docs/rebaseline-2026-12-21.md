@@ -72,7 +72,7 @@ own gates, which remain unmet:
 - `docs/environment-contract.md` now records G1 (whether the protected MCP is
   reachable under `--tools ""`) as behaviorally resolved for the DeepSeek-backed
   harness under an explicit protected-MCP permission grant (2026-12-24). Owner
-  decision D053 dissolved the requirement to target Claude/Anthropic for this
+  decisions D052/D053 dissolved the requirement to target Claude/Anthropic for this
   task; only the remaining stated gates (W3b2 and paid/human/empirical gates)
   block a model-backed study.
 
