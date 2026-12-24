@@ -1,5 +1,12 @@
 # W3b2 evidence-gap matrix — 2026-12-24 (offline)
 
+> **Later correction, same day:** this matrix recorded the pre-refresh state. The old
+> W3b2 2026-11-09 qualification was real (9/9, recovered from vault git history) and
+> had simply expired; a DeepSeek-only refresh later on 2026-12-24 again produced a
+> `c8_verified` route, independent C8 PASS, eight gates and a profile, and one bounded
+> probe was sent. The missing-evidence statements below describe the starting point,
+> not the final state. See `docs/w3b2-refresh-probe-2026-12-24.md`.
+
 Defaulted first step under D065: the Traditional-Chinese owner question offering a
 pure local gap audit, a public read-only snapshot, a bounded paid probe, or pause
 timed out after 120 s, so the recommended pure local audit was prepared. This is not

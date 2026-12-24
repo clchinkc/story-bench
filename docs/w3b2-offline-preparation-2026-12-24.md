@@ -88,10 +88,12 @@ released. `scripts/paid_attempt.py` still has a `--reconcile` caller of
 `reconcile_attempt` without calling `require_paid_dispatch()`; that script was not
 run, and its interaction with this repair was not exercised.
 
-`studies/revision-v1.yaml` contains earlier comments saying W3b2 qualified nine real
-routes; the current 2026-12-21 rebaseline, the environment contract and the source
-guards still list W3b2 as an unmet gate. Do not treat those old comments as acceptance
-evidence for a new study.
+`studies/revision-v1.yaml`'s earlier comments saying W3b2 qualified nine real routes
+are accurate history: the dissolved story-evaluation capsule's 2026-11-09 base passed
+9/9, then expired on 2026-11-10 (23-hour freshness). The 2026-12-21 rebaseline did not
+reflect that history. On 2026-12-24 a fresh DeepSeek-only base was re-qualified and
+one bounded probe was sent; see `docs/w3b2-refresh-probe-2026-12-24.md`. No gate was
+weakened and `require_paid_dispatch()` still refuses.
 
 ## Delivery (D064)
 

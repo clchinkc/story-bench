@@ -20,16 +20,18 @@ it does not alter any gate below.
   match, route independence, verifier and a <=24h window), and a separate real
   transport admission. The D063 repair makes recovery recheck the same fields instead
   of trusting the qualification label. Those are mechanisms, not qualification.
-- Current facts: `docs/rebaseline-2026-12-21.md`, `docs/environment-contract.md`, and
-  `measurement_contract.require_paid_dispatch()` still treat W3b2 as unmet; no
-  accepted `c8_verified` route or genuine-price acceptance record is present here.
-  Older comments in `studies/revision-v1.yaml` that say W3b2 qualified nine routes
-  conflict with those current records and are not acceptance evidence.
-- Immediate local step: produce an evidence-gap matrix naming, for each requirement,
-  the exact artifact/bytes, producer, independent reviewer and acceptance record. No
-  live provider call is needed for that matrix.
-- Before any public catalog/endpoint refresh, authenticated probe, or paid request:
-  ask the owner in Traditional Chinese. D065 did not authorize a live call.
+- State when this ladder was written: `docs/rebaseline-2026-12-21.md`,
+  `docs/environment-contract.md` and `measurement_contract.require_paid_dispatch()`
+  described W3b2 as unmet and no fresh route was present. That premise was corrected
+  later on 2026-12-24: the dissolved story-evaluation capsule's 2026-11-09 base
+  (recovered from vault git history) had qualified 9/9 routes, and its 23-hour window
+  had expired. After an owner-authorised, DeepSeek-only refresh the fresh route again
+  validates `c8_verified` and one probe was sent. See
+  `docs/w3b2-refresh-probe-2026-12-24.md`.
+- The pure-local evidence-gap matrix was prepared under the D066 timeout default; the
+  owner then authorised a bounded probe. Future public catalog refresh, authenticated
+  probe, paid request or gate change still requires a fresh Traditional-Chinese owner
+  question.
 
 ### 2. Treatment separability — unmet
 
