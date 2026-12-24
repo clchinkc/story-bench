@@ -31,6 +31,23 @@ hooks, no permissions and no skills. `--strict-mcp-config` with the explicit
 protected config forbids every MCP server except the basic protected one; the
 ambient untracked story-bench/.mcp.json (a network server) is never loaded.
 
+**G1 amendment (owner decided D052, 2026-12-24).** The flag set above denies
+the protected MCP tool when `--print` has no interactive permission prompt
+(D047). The amended host argv adds a single, arm-independent explicit permission
+for the basic protected MCP:
+
+    --allowedTools "mcp__story-bench-protected-mcp__*"
+
+This CLI permission pre-approves the shared protected MCP itself; it is not a
+treatment channel and every arm receives the same grant. No permission comes
+from settings, hooks or inherited skill files. The probe that resolved G1 used
+both the wildcard form and the exact `workspace_list` tool name. The G1
+amendment changes only this permission surface; the tool set remains defined by
+`--tools ""`, `--strict-mcp-config` and the protected config. The owner
+dissolved the separate target-Claude requirement for this task (D053); no
+target-Claude harness claim is made. Evidence is recorded in the vault capsule
+`2026-12-20-claude-api-scan-fixes` (`06-VALIDATION.md`, D051-D053).
+
 ## Project-setting-source census (PS1)
 
 `reset` refuses any authorized source snapshot that carries a `.claude/` root at
@@ -193,17 +210,29 @@ refused as a phase with `phase-refused` (N-01).
 
 - the resolved argv/config byte set and the resolved MCP server inventory.
 
-## Planned and not tested - UNRESOLVED tier-M release gate G1
+## Planned and not tested - UNRESOLVED tier-M release gate G1 (historical label; resolved 2026-12-24)
 
 Whether `--tools ""` with a NON-EMPTY `--mcp-config` leaves the protected MCP
-reachable while removing built-ins is NOT established. ADR-023 used an empty MCP
-config, so its precedent does not settle the non-empty case. No model call is
-permitted in W2c, so no behavioral arm-capability claim is made. The release
-condition is: a bounded harness probe, run outside W2c's no-model restriction,
-resolves either (i) the protected MCP is reachable under `--tools ""` - the
-treatment channel is valid; or (ii) it is not - every arm loses its only channel
-and the design must be amended. Until then no model-backed study may start and
-no separability may be published.
+reachable while removing built-ins was NOT established at W2c. ADR-023 used an
+empty MCP config, so its precedent did not settle the non-empty case.
+
+**2026-12-24 result — (i) reachable under the explicit grant.** A bounded
+probe run outside W2c's no-model restriction, using the DeepSeek-backed Claude
+Code CLI 2.1.318 harness, resolved the release condition:
+`--tools ""`, `--setting-sources ""`, `--strict-mcp-config` and the protected
+config exposed only the seven basic protected MCP tools (the built-in tool set
+was empty), and the added uniform `--allowedTools` grant was accepted with
+`permission_decision: accept / source: config / reason_type: rule`. The model
+called `mcp__story-bench-protected-mcp__workspace_list`; the tool returned
+`{count: 2, entries: [.narrative/state.json, hello.txt]}`. Without the grant the
+same CLI returned `TOOL_UNAVAILABLE` (D047). This resolves the harness-channel
+question in favour of (i) for the DeepSeek-backed harness. Per owner decision
+D053 the requirement to use Anthropic/target-Claude for this task is dissolved;
+no target-Claude measurement is required or claimed. Treatment separability,
+provider prices/ledger/transport (W3b2), and all other paid/human/empirical
+gates remain; no model-backed study may start until those gates pass. Evidence
+and cost are recorded in the vault capsule `2026-12-20-claude-api-scan-fixes`
+(`06-VALIDATION.md`, D051-D053).
 
 ## Assumed about the host (not proven here)
 

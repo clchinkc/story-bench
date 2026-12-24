@@ -69,9 +69,12 @@ own gates, which remain unmet:
   until the W3b2 route prices, ledger and transport are qualified;
 - `CLAUDE.md` keeps paid generation/judging/training blocked until spend
   controls, permissions and phase/human-evidence gates pass;
-- `docs/environment-contract.md` leaves release gate G1 (whether the protected
-  MCP is reachable under `--tools ""`) unresolved, so no model-backed study may
-  start.
+- `docs/environment-contract.md` now records G1 (whether the protected MCP is
+  reachable under `--tools ""`) as behaviorally resolved for the DeepSeek-backed
+  harness under an explicit protected-MCP permission grant (2026-12-24). Owner
+  decision D053 dissolved the requirement to target Claude/Anthropic for this
+  task; only the remaining stated gates (W3b2 and paid/human/empirical gates)
+  block a model-backed study.
 
 The US$100 session ceiling and the owner's approval for personal projects do not
 satisfy these repository gates. No paid study was run.
