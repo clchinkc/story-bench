@@ -1,6 +1,12 @@
 # Gate 2 — treatment separability: observation design and offline rehearsal (2026-12-24)
 
-Status: **design and offline rehearsal only.** No model-backed observation has
+> **Update, 2026-12-24 late evening (D071):** the owner authorized one bounded
+> observation (US$1 CLI-estimated cap). It was executed and reached accepted
+> revision 2 through the seven basic tools only. Gate 2 is met for that one
+> observation; see `docs/gate2-separability-observation-2026-12-24.md`. The
+> design and rehearsal record below is unchanged from D070.
+
+Status at D070: **design and offline rehearsal only.** No model-backed observation has
 been made, no live model completed the matched task, and no separability claim is
 published. The gate stays unmet until an observed result exists. The owner was
 asked in Traditional Chinese and did not answer within 600 s; the no-spend default
@@ -68,6 +74,11 @@ an observed result.
 Limits: the live `--resume` multi-turn wiring and the DeepSeek official API cost of a
 full matched episode have not been exercised here (offline only). Any live observation
 needs a fresh Traditional-Chinese owner question naming the cap and its route.
+
+**Executed 2026-12-24 (D071):** after the owner's US$1 authorization the observation
+ran exactly this protocol and reached accepted revision 2. See
+`docs/gate2-separability-observation-2026-12-24.md` and
+`scripts/separability_observation_live.py`.
 
 ## Offline rehearsal result
 

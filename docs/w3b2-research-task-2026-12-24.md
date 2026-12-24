@@ -33,7 +33,7 @@ it does not alter any gate below.
   probe, paid request or gate change still requires a fresh Traditional-Chinese owner
   question.
 
-### 2. Treatment separability — unmet
+### 2. Treatment separability — MET, observed 2026-12-24 (one observation)
 
 The portable `arm-b-v2` package is `SEPARABLE_BY_CONTRACT`: the contract-level
 obstacle is removed by the phase model and the derivation mapping. That is not an
@@ -44,6 +44,16 @@ separately authorized, model-backed observation; no separability claim is publis
 The host owner-wave fixture and its offline rehearsal are in
 `docs/separability-observation-2026-12-24.md` and `scripts/separability_observation.py`
 (the gate-2 question timed out without an answer; design/rehearsal only, no call).
+
+**Observed result (2026-12-24 late evening, D071).** After the owner's authorization
+("Execute the remaining plan. Approve another run of US$1."), one bounded live
+observation ran: arm B, specialized false, seven basic workspace.* tools only,
+DeepSeek-backed Claude Code 2.1.318, host-issued owner waves, accepted revision 2,
+accepted_state_fingerprint `93cfca4c…`, chain requests 3 / candidates 2 / evaluations 1 /
+reconciles 1 / accepted 1. CLI-estimated cost US$0.4313704 of the US$1 cap (wiring
+0.0180152 + observation 0.4133552). See
+`docs/gate2-separability-observation-2026-12-24.md`. One model, one matched task, one
+observation; gates 3–5 remain unmet.
 
 ### 3. Author rights — unmet
 

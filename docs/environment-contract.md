@@ -255,10 +255,13 @@ importlib.resources from the anchor src/arm_b_package; manifest.json is closed,
 digest-bound and carries a per-edit derivation log whose capabilityDelta objects
 pass the closed acceptance rule. The verdict is SEPARABLE_BY_CONTRACT: the
 contract-level obstacle is removed by the phase model and the complete
-derivation mapping. It is NOT demonstrated: separability becomes an observed
-result only when the matched task reaches a native accepted transition through
-the basic MCP with the specialized namespace absent. No separability claim is
-published here.
+derivation mapping. Separability becomes an observed result only when the
+matched task reaches a native accepted transition through the basic MCP with
+the specialized namespace absent. One such observation was recorded on
+2026-12-24 (docs/gate2-separability-observation-2026-12-24.md): a live model
+reached accepted revision 2 through the seven basic workspace.* tools with
+the specialized namespace absent. That is one matched task and one model, not
+a population claim.
 
 Arm-b-v2 keeps the v1 skill bytes untouched and corrects the ADVANCE read
 (workspace.observe {revision} / workspace.frontier {}) and the per-phase
