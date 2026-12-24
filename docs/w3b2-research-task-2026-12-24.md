@@ -41,6 +41,9 @@ observed result. `docs/environment-contract.md` says separability is demonstrate
 only when the matched task reaches a native accepted transition through the basic
 MCP with the specialized namespace absent. This follows W3b2 and still needs a
 separately authorized, model-backed observation; no separability claim is published.
+The host owner-wave fixture and its offline rehearsal are in
+`docs/separability-observation-2026-12-24.md` and `scripts/separability_observation.py`
+(the gate-2 question timed out without an answer; design/rehearsal only, no call).
 
 ### 3. Author rights — unmet
 
