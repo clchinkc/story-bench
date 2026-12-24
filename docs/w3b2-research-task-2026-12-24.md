@@ -65,6 +65,18 @@ or explicitly permissioned work comes first; do not bulk-scrape AO3 or reuse pri
 manuscripts with unapproved providers. This needs an owner rights decision and
 evidence before any dataset use.
 
+**Evidence inventory, 2026-12-24 late night (D072).** The repository holds 1,550
+rights records (1,514 public-domain: Project Gutenberg 522 + Wikisource zh 992;
+36 owner-owned: 34 fixtures + 2 zombie novellas) with 0 unresolved manifest refs,
+0 status mismatches and no required field gap; a historical independent W4 review
+was PASS (confidence 0.92). Two open points go to the owner: the 36 owner-owned
+records' redistribution is `NOT addressed by any recorded owner decision`, and the
+PD observations are dated 2026-09-27. A Traditional-Chinese owner question was put
+and timed out after 600 s with no answer; under the no-new-decision default the
+gate remains **unmet** and nothing was changed. Numbers, sources and the offline
+re-derivation are in `docs/gates-3-5-status-2026-12-24.md` and
+`scripts/gate_status_report.py --json --offline`.
+
 ### 4. Human annotation / calibration — unmet
 
 No human labels exist. The current proposal is small calibration batches of 24–36
@@ -73,6 +85,14 @@ owner rates, and initial verdict, evidence, confidence, tie/cannot-assess and ti
 are recorded before any optional AI-assisted reconsideration. Analyse intra-rater
 consistency, never inter-rater agreement. The workload is a proposal, not collected
 labels or a power claim; it needs the owner's time and an explicit decision to start.
+
+**Evidence inventory, 2026-12-24 late night (D072).** All 1,550 blind packets have
+blank label and confidence (0 rated). Offline re-derivation of batch 1 from the
+recorded `batch_model`: 24 groups / 36 rows (en 12, zh-Hant 12, zh-Hans 12; 0 holdout)
+with 5 delayed-repeat rows. The same owner question round offered offline batch-1
+material preparation (recommended), starting rating now, or deferring; it timed out
+with no answer, so the gate remains **unmet** and no labels were written. See
+`docs/gates-3-5-status-2026-12-24.md`.
 
 ### 5. Empirical study — not started
 
