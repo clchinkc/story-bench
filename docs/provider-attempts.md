@@ -185,6 +185,12 @@ host isolation or a filesystem wall-time promise. A crash after marker but befor
 response save has no automatic resend or refund. A RESERVED attempt has not received
 send permission; any cancellation/release remains the existing ledger owner's action.
 
+Both verification paths rebuild the snapshot from its original source bytes, route and
+original window, including rate components and the qualification/verification rules.
+`require_current=False` relaxes only whether the current clock is inside that window
+(so an originally valid, now expired snapshot can reconcile); it does not skip those
+checks.
+
 `project_attempts(tuple_of_plans, ledger)` emits W1 attempts, retaining failed and unknown
 cost entries and mapping rich usage to the existing input/output/reasoning triple only
 when all five token dimensions, including cache read/write, are known. Applicable missing

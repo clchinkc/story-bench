@@ -87,11 +87,14 @@ def utc(value):
         raise ValidationError("offset-zero UTC timestamp required") from exc
 
 
-def fresh(observed, expires):
+def fresh(observed, expires, *, require_current=True):
     start, end = utc(observed), utc(expires)
     if not timedelta(0) < end - start <= timedelta(hours=24):
         raise ValidationError("price lifetime must be positive and at most24h")
-    if not start <= datetime.now(timezone.utc) < end:
+    # Recovery must still read an originally valid window after it has expired.
+    # That is the ONE relaxation: the window itself and every claim made inside
+    # it remain strict in _rebuild_snapshot.
+    if require_current and not start <= datetime.now(timezone.utc) < end:
         raise ValidationError("stale or future snapshot")
 
 
@@ -312,7 +315,7 @@ def _qualify(sources, route, refs, rates, expires_at):
     raise ValidationError("unknown profile authority or source count")
 
 
-def validate_snapshot(raw_sources, route, observed_at, expires_at):
+def _rebuild_snapshot(raw_sources, route, observed_at, expires_at, *, require_current):
     """Parse real catalog+endpoint bytes, optionally with a profile that names its own authority.
 
     Two profiles are admissible and they claim different things. A SYNTHETIC profile is enforcement
@@ -333,7 +336,7 @@ def validate_snapshot(raw_sources, route, observed_at, expires_at):
         raise ValidationError("dynamic model/variant forbidden")
     if route.service_tier not in {"default", "flex", "priority"}:
         raise ValidationError("unsupported service tier")
-    fresh(observed_at, expires_at)
+    fresh(observed_at, expires_at, require_current=require_current)
     sources = tuple(parse_json(raw) for raw in raw_sources)
     refs = tuple(ArtifactRef.of(f"price_source_{n}", raw) for n, raw in enumerate(raw_sources))
     try:
@@ -400,24 +403,22 @@ def validate_snapshot(raw_sources, route, observed_at, expires_at):
                          refs[2:] if qualification in QUALIFIED_KINDS else (), raw_sources)
 
 
+def validate_snapshot(raw_sources, route, observed_at, expires_at):
+    """Validate a new snapshot against the current clock."""
+    return _rebuild_snapshot(raw_sources, route, observed_at, expires_at, require_current=True)
+
+
 def verify_snapshot(snapshot, *, require_current=True):
     if type(snapshot) is not PriceSnapshot:
         raise ValidationError("immutable snapshot required")
-    # Recovery validates original bytes with the original interval; expiry only blocks send.
-    if require_current:
-        rebuilt = validate_snapshot(snapshot._sources, snapshot.route, snapshot.observed_at, snapshot.expires_at)
-        if rebuilt != snapshot:
-            raise ValidationError("snapshot drift")
-    else:
-        if tuple(ArtifactRef.of(f"price_source_{n}", raw) for n, raw in enumerate(snapshot._sources)) != snapshot.source_refs:
-            raise ValidationError("snapshot bytes changed")
-        # Bytes matching is not enough: a hand-built snapshot could keep genuine source bytes and
-        # relabel itself `c8_verified`. The authority is re-derived from the profile's own kind, so
-        # recovery cannot launder an unverified route into a qualified one.
-        sources = tuple(parse_json(raw) for raw in snapshot._sources)
-        kind = sources[2].get("kind") if len(sources) > 2 and type(sources[2]) is dict else None
-        if snapshot.qualification != QUALIFICATION_FOR_KIND.get(kind, "unqualified"):
-            raise ValidationError("snapshot qualification drift")
+    # Both paths rebuild from the original bytes, route and window. The ONLY
+    # difference in recovery is that the clock no longer has to be inside that
+    # window: expiry blocks new sends but must not skip rates, source hashes,
+    # profile fields or the verdict/subject/independence checks in the evidence.
+    rebuilt = _rebuild_snapshot(snapshot._sources, snapshot.route, snapshot.observed_at,
+                                snapshot.expires_at, require_current=require_current)
+    if rebuilt != snapshot:
+        raise ValidationError("snapshot drift")
     return snapshot
 
 
