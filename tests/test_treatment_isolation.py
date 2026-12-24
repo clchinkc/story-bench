@@ -49,6 +49,29 @@ def test_basic_mcp_inventory_equal_across_arms():
     assert mutated != baseline
 
 
+def test_tools_list_emits_contract_descriptions_for_every_tool(w2c_harness):
+    """Every listed tool carries a non-empty contract description, uniform across arms."""
+    seen = {}
+    for arm, specialized in (("A", False), ("B", False), ("C", True), ("D", True)):
+        instance, server, boundary, engine, waves = w2c_harness(arm, specialized=specialized)
+        listed = server.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})["result"]["tools"]
+        inventory = pm.basic_inventory(specialized=specialized)
+        assert {tool["name"] for tool in listed} == set(inventory["tool_names"])
+        descriptions = {tool["name"]: tool.get("description") for tool in listed}
+        assert all(isinstance(text, str) and text.strip() for text in descriptions.values())
+        expected = {
+            **inventory["tool_descriptions"],
+            **inventory["specialized_tool_descriptions"],
+        }
+        assert descriptions == expected
+        seen[arm] = {name: descriptions[name] for name in pm.BASIC_TOOL_NAMES}
+    assert seen["A"] == seen["B"] == seen["C"] == seen["D"]
+
+    # red control: a tool description missing from the emitted list is detected
+    mutant = [{"name": name, "inputSchema": {}} for name in pm.BASIC_TOOL_NAMES]
+    assert any(not tool.get("description") for tool in mutant)
+
+
 # --------------------------------------------------------------------------
 # T2
 # --------------------------------------------------------------------------
@@ -304,7 +327,8 @@ def test_per_arm_logging_complete_and_symmetric(w2c_harness):
 def test_arm_b_package_versioned_and_digest_bound():
     package = abm.load_package()
     manifest = package.manifest
-    assert manifest["packageVersion"] == "arm-b-v1"
+    assert manifest["packageVersion"] == "arm-b-v2"
+    assert manifest["instructionFile"] == "v2/SKILL.md"
     assert manifest["deliveryChannel"] == "host-treatment-packet"
     assert manifest["instructionSha256"] == hashlib.sha256(package.instruction_text.encode("utf-8")).hexdigest()
     assert manifest["sourceSkill"]["sha256"] == nb.PINNED_INSTALLED_SKILL_SHA256
@@ -323,6 +347,38 @@ def test_arm_b_package_versioned_and_digest_bound():
     mutant["sourceSkill"]["sha256"] = "1" * 64
     with pytest.raises(abm.PackageRefused):
         abm.validate_manifest(mutant, instruction_text=package.instruction_text)
+
+
+def test_arm_b_v2_names_observe_and_phase_required_fields():
+    package = abm.load_package()
+    text = package.instruction_text
+    assert "workspace.observe {revision}" in text
+    assert "workspace.frontier {}" in text
+    for phrase in (
+        "Requires source and the host-supplied owner_wave_ref",
+        "Requires source\n  and subject",
+        "Requires packet_kind",
+        "Requires move. Declare",
+        "Requires move and the\n  host-supplied owner_wave_ref",
+        "Requires candidate_bundle, evidence_kind and evidence",
+        "Requires move, candidate_bundle and proof_evaluation",
+        "Requires move, candidate_bundle,\n  proof_evaluation and the host-supplied owner_wave_ref",
+    ):
+        assert phrase in text, phrase
+    # v1 bytes stay untouched (digest still equals the historical v1 manifest value)
+    v1 = (REPO_ROOT / "src" / "arm_b_package" / "v1" / "SKILL.md").read_bytes()
+    assert hashlib.sha256(v1).hexdigest() == "828032de81ee8642c5bf07e33ef2789c1ef30092ab782a0d36a2877d0d728102"
+    assert package.instruction_sha256 != hashlib.sha256(v1).hexdigest()
+
+
+def test_configured_treatment_package_is_v2_and_model_is_repinned():
+    document = am.load_manifest()
+    assert abm.PACKAGE_VERSION == "arm-b-v2"
+    assert document["treatment_packet"]["arm_b_package_version"] == abm.PACKAGE_VERSION
+    assert am.arm_b_instruction_path(document) == "src/arm_b_package/v2/SKILL.md"
+    assert document["arms"]["B"]["instruction_treatment"] == "arm-b-v2"
+    assert document["arms"]["D"]["treatment_packet"] == "arm-b-v2"
+    assert am.model_id() == "claude-sonnet-5-5@frozen-2026-12"
 
 
 # --------------------------------------------------------------------------
@@ -428,7 +484,7 @@ def test_arm_b_package_layout_loadable():
     assert anchor.name == "arm_b_package"
     assert anchor.parent.name == "src"
     text = importlib.resources.files("arm_b_package").joinpath("manifest.json").read_text(encoding="utf-8")
-    assert json.loads(text)["packageVersion"] == "arm-b-v1"
+    assert json.loads(text)["packageVersion"] == "arm-b-v2"
     package = abm.load_package()
     assert package.anchor == anchor
     assert package.instruction_text.strip()

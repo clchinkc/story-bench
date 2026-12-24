@@ -64,7 +64,7 @@ from protected_mcp import EpisodeLog, McpConfig, ProtectedMcpServer  # noqa: E40
 W2C_ROOT = Path(__file__).resolve().parent.parent
 W2C_SRC = W2C_ROOT / "src"
 W2C_TESTS = Path(__file__).resolve().parent
-ARM_B_INSTRUCTION = W2C_SRC / "arm_b_package" / "v1" / "SKILL.md"
+ARM_B_INSTRUCTION = W2C_SRC / "arm_b_package" / "v2" / "SKILL.md"
 
 DEFAULT_ENTITLEMENT = {
     "read": ["**"],
@@ -362,7 +362,7 @@ def w2c_env_inputs():
         "source_snapshot_digest": "ssd-0001",
         "tool_manifest_digest": "tmd-0001",
         "native_binding_digest": nb.native_binding_digest(),
-        "model_snapshot": "claude-sonnet-4-5@frozen-2026-09",
+        "model_snapshot": "claude-sonnet-5-5@frozen-2026-12",
         "information_entitlement_digest": "ied-0001",
         "memory_init_digest": "mid-0001",
         "harness_version": ec.HARNESS_VERSION,
@@ -547,5 +547,4 @@ def driver_probe_env(tmp_path):
         return report, spec
 
     return _run
-
 

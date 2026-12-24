@@ -61,7 +61,7 @@ shape       prose (src/story_rl/prose.py) — the name is the task family, the c
 recipe      GRPO, 45 steps = 5 epochs at batch 8 over 72 tasks (the corpus rebuild cut 108 to 72)
 reward      judge craft score x length factor, gated by a lint veto and a character veto
 judge       deepseek-chat via api.deepseek.com — never through OpenRouter (owner ruling, enforced in code)
-judge-ver   craft-v3 (2026-12-09) — see "The judge sits below its owner" below before quoting a score
+judge-ver   craft-v3-json-schema-v1 in code (2026-12-21; uncalibrated — the craft-v3 measurements below are historical) — see "The judge sits below its owner" below before quoting a score
 ```
 
 Regenerate and run:
@@ -150,6 +150,11 @@ held summary-led prose below 合格 (70). Deleting it lifted the set mean **+2.3
 versions share, eight times the noise, and **moved no verdict**: 12 % of a band width. The scene-first doctrine
 is therefore carried by the band descriptions themselves, not by that sentence, and no version of the prompt
 has yet been shown to agree with the owner's taste.
+
+The current code version is `craft-v3-json-schema-v1`: the response contract moved from
+prompt-level JSON forcing and regex parsing to a structured-output request plus schema-bound
+parsing. The table above measured `craft-v2` and `craft-v3` only; `craft-v3-json-schema-v1` is
+uncalibrated until a fresh baseline is run (see `docs/rebaseline-2026-12-21.md`).
 
 Three operational consequences, all load-bearing:
 

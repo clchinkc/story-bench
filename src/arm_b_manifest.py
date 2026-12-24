@@ -24,8 +24,8 @@ from native_binding import PINNED_COMMIT, PINNED_INSTALLED_SKILL_SHA256
 
 PACKAGE_NAME = "arm_b_package"
 MANIFEST_NAME = "manifest.json"
-INSTRUCTION_FILE = "v1/SKILL.md"
-PACKAGE_VERSION = "arm-b-v1"
+INSTRUCTION_FILE = "v2/SKILL.md"
+PACKAGE_VERSION = "arm-b-v2"
 DELIVERY_CHANNEL = "host-treatment-packet"
 
 OWNER_WAVE_SERVICE = "owner-wave answering by the labeled simulated-author fixture"

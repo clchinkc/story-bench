@@ -92,7 +92,7 @@ def validate_arm_document(document: Mapping[str, Any]) -> None:
         _require(not unknown, f"arm {arm} carries unknown flags: {unknown}")
         instruction = entry.get("instruction_treatment")
         specialized = entry.get("specialized_tools")
-        _require(instruction in ("off", "arm-b-v1"), f"arm {arm} has an unknown instruction flag {instruction!r}")
+        _require(instruction in ("off", "arm-b-v2"), f"arm {arm} has an unknown instruction flag {instruction!r}")
         _require(specialized in ("on", "off"), f"arm {arm} has an unknown specialized flag {specialized!r}")
         expected = EXPECTED_FLAGS[arm]
         _require(

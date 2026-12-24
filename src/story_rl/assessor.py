@@ -33,17 +33,23 @@ from __future__ import annotations
 import json
 import os
 import random
-import re
 import threading
 import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
+from structured_output import (
+    PROSE_ASSESSMENT_SCHEMA,
+    StructuredOutputError,
+    parse_json_object,
+    structured_response_format,
+    validate_prose_assessment,
+)
 
 # Two backends: the local server (free, but measured invalid — D002) and OpenRouter (paid, validated). The
 # backend is an environment choice so a run's provenance is explicit rather than implied by a constant.
 BACKEND = os.environ.get("PROSE_JUDGE_BACKEND", "local")
-OPENROUTER_MODEL = os.environ.get("PROSE_JUDGE_MODEL", "anthropic/claude-sonnet-4.5")
+OPENROUTER_MODEL = os.environ.get("PROSE_JUDGE_MODEL", "anthropic/claude-sonnet-5.5")
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 
 # Any OpenAI-compatible endpoint can judge, because the instrument that matters is the prompt and the
@@ -51,7 +57,7 @@ OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 # result can never be attributed to the wrong judge.
 PROVIDERS = {
     "openrouter": ("OPENROUTER_API_KEY", "https://openrouter.ai/api/v1/chat/completions",
-                   "anthropic/claude-sonnet-4.5"),
+                   "anthropic/claude-sonnet-5.5"),
     "deepseek": ("DEEPSEEK_API_KEY", "https://api.deepseek.com/v1/chat/completions", "deepseek-chat"),
 }
 JUDGE_PROVIDER = os.environ.get("PROSE_JUDGE_PROVIDER", "")
@@ -68,7 +74,10 @@ JUDGE_MODEL_ID = "Qwen3.5-4B-Q4_K_M.gguf"
 # So the tree holds the better-measured version, and the v4 wording lives in capsule
 # `2026-12-07-craft-scale-calibration` § 18 as a proposal for the owner to edit. Restoring it needs a
 # five-repeat comparison against this one, not an opinion.
-JUDGE_PROMPT_VERSION = "craft-v3"
+# 2026-12-21: the response contract moved from prompt-level "JSON only" forcing and regex
+# parsing to a structured-output request plus schema-bound parsing. The measurements above
+# are for craft-v3; craft-v3-json-schema-v1 is UNCALIBRATED and needs a fresh baseline.
+JUDGE_PROMPT_VERSION = "craft-v3-json-schema-v1"
 JUDGE_TEMPERATURE = 0.0
 JUDGE_SEED = 0
 JUDGE_MAX_TOKENS = 96
@@ -125,7 +134,7 @@ PROMPT_ZH = """你在為一段小說續寫打分，標準是一份寫作手藝�
 
 以證據定位，不要慣性取中。
 
-只輸出 JSON，前後不要散文：
+回覆欄位（JSON）：
 {{"score": <0-100 的整數>, "note": "<不超過 12 字>"}}
 """
 
@@ -153,7 +162,7 @@ Broken (0-29): incoherent, contradicts the opening, or is not prose.
 Anchor on the evidence, not on a habitual middle. If the continuation is a summary of the scene rather
 than prose inside it, it is not competent.
 
-Reply with JSON only, no prose around it:
+Response fields (JSON):
 {{"score": <integer 0-100>, "note": "<at most 12 words>"}}
 """
 
@@ -215,19 +224,14 @@ def _post(body: dict) -> dict:
 def parse(text: str, lang: str = "en") -> Assessment:
     if not isinstance(text, str) or not text.strip():
         raise JudgeError(f"judge returned no content: {text!r}")
-    match = re.search(r"\{.*\}", text, flags=re.DOTALL)
-    if not match:
-        raise JudgeError(f"judge reply carries no JSON object: {text[:160]!r}")
     try:
-        payload = json.loads(match.group(0))
-    except json.JSONDecodeError as exc:
-        raise JudgeError(f"judge JSON did not parse: {match.group(0)[:160]!r}") from exc
-    score = payload.get("score")
-    if not isinstance(score, int) or not 0 <= score <= 100:
-        raise JudgeError(f"judge score is not an int in 0..100: {score!r}")
+        validated = validate_prose_assessment(parse_json_object(text))
+    except StructuredOutputError as exc:
+        raise JudgeError(f"judge reply {exc}") from exc
+    score = validated["score"]
     # A `band` in the reply is ignored, not checked: the prompt no longer asks for one, the thresholds
     # define it, and a second answer to the same question is a failure mode, not a second opinion.
-    return Assessment(score=score, band=band_of(score, lang), note=str(payload.get("note", ""))[:120])
+    return Assessment(score=score, band=band_of(score, lang), note=validated["note"][:120])
 
 
 def _provider_key() -> tuple[str, str]:
@@ -257,7 +261,8 @@ def _post_openrouter(prompt: str) -> dict:
     if not key:
         raise JudgeError(f"judge provider {JUDGE_PROVIDER or 'openrouter'} has no {key_env}")
     body = {"model": OPENROUTER_MODEL, "messages": [{"role": "user", "content": prompt}],
-            "temperature": JUDGE_TEMPERATURE, "max_tokens": 200}
+            "temperature": JUDGE_TEMPERATURE, "max_tokens": 200,
+            "response_format": structured_response_format("prose_assessment", PROSE_ASSESSMENT_SCHEMA)}
     request = urllib.request.Request(
         OPENROUTER_URL, data=json.dumps(body).encode(),
         headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"})
@@ -313,22 +318,19 @@ def complete(prompt: str) -> str:
 
 
 def parse_with_retry(opening: str, continuation: str, lang: str) -> Assessment:
-    """Ask again when the reply does not parse. A malformed answer is not a broken instrument."""
-    last: Exception | None = None
-    for attempt in range(JUDGE_ATTEMPTS):
-        reply = _post_openrouter(build_prompt(opening, continuation, lang))
-        try:
-            text = reply["choices"][0]["message"]["content"]
-        except (KeyError, IndexError) as exc:
-            last = exc
-        else:
-            try:
-                return parse(text, lang)
-            except JudgeError as exc:
-                last = exc
-        if attempt < JUDGE_ATTEMPTS - 1:
-            time.sleep(0.5)
-    raise JudgeError(f"judge gave no parseable answer in {JUDGE_ATTEMPTS} attempts: {last}") from last
+    """Ask once and parse under the declared schema.
+
+    The name is kept for callers. Retrying a malformed reply is no longer part of the
+    instrument: the request declares its schema, and a reply that violates it is an
+    instrument failure that must be visible rather than re-bought. Transport retries remain
+    in `_with_retries`.
+    """
+    reply = _post_openrouter(build_prompt(opening, continuation, lang))
+    try:
+        text = reply["choices"][0]["message"]["content"]
+    except (KeyError, IndexError) as exc:
+        raise JudgeError(f"judge reply has no message content: {str(reply)[:160]}") from exc
+    return parse(text, lang)
 
 
 def remote() -> bool:

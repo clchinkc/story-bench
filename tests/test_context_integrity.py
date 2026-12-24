@@ -59,7 +59,9 @@ def test_fake_judge_receives_full_trajectory_and_records_receipt():
     calls = []
     def call(**kw):
         calls.append(kw)
-        return LLMResponse(json.dumps(dict.fromkeys(["improvement_trajectory", "feedback_responsiveness", "preservation", "constraint_satisfaction", "beat_execution", "narrative_quality"], .5)), 10, 10, 0, 0., True, finish_reason="stop")
+        payload = dict.fromkeys(["improvement_trajectory", "feedback_responsiveness", "preservation", "constraint_satisfaction", "beat_execution", "narrative_quality"], .5)
+        payload.update(constraints_satisfied=0, constraints_total=1, evidence="ok")
+        return LLMResponse(json.dumps(payload), 10, 10, 0, 0., True, finish_reason="stop")
     evaluator = AgenticEvaluator(llm_client=SimpleNamespace(call=call))
     task = dict(task_id="fixture", agentic_type="iterative_revision", context_budget_bytes=100000)
     turns = [{"turn_type": "generation", "content": f"CAUSE-{n}" + "x" * 2200 + f"END-{n}"} for n in range(6)]
@@ -67,6 +69,8 @@ def test_fake_judge_receives_full_trajectory_and_records_receipt():
     assert result.success and result.final_score is None
     assert result.context_receipt["coverage"] == "complete"
     assert all(t["content"] in calls[0]["messages"][1]["content"] for t in turns)
+    assert calls[0]["response_format"]["type"] == "json_schema"
+    assert calls[0]["response_format"]["json_schema"]["name"] == "story_bench_agentic_evaluation"
 
 
 @pytest.mark.parametrize("field", ["finish_reason", "context_parts", "context"])

@@ -21,8 +21,13 @@ from scoring import (
     ScoringWeights,
     calculate_final_score,
 )
+from structured_output import (
+    StructuredOutputError,
+    evaluation_schema,
+    parse_structured_object,
+    structured_response_format,
+)
 from utils import (
-    extract_json_from_response,
     generate_id,
     get_evaluation_path,
     get_project_root,
@@ -86,9 +91,7 @@ SCORING ANCHORS (use these to calibrate your scores):
 - 0.6 = Adequate: Meets basic requirements but has noticeable gaps or weaknesses
 - 0.4 = Weak: Partially meets requirements with significant issues
 - 0.2 = Poor: Barely attempts requirements, major problems
-- 0.0 = Missing: Completely fails or doesn't attempt the requirement
-
-Respond with valid JSON only."""
+- 0.0 = Missing: Completely fails or doesn't attempt the requirement"""
 
     # Story theory reference for evaluators
     THEORY_DEFINITIONS = {
@@ -474,7 +477,7 @@ class BenchmarkEvaluator:
     def __init__(
         self,
         api_key: str | None = None,
-        evaluator_model: str = "anthropic/claude-haiku-4.5",
+        evaluator_model: str = "anthropic/claude-haiku-5.5",
         scoring_weights: ScoringWeights | None = None,
         word_count_method: str = "gaussian",
     ):
@@ -493,6 +496,8 @@ class BenchmarkEvaluator:
 
     def get_evaluator_pricing(self) -> tuple[float, float]:
         """Get pricing for the evaluator model."""
+        # Legacy approximate table; current 5.5 routes are unqualified and take
+        # their prices from the ledger before any paid dispatch.
         pricing = {
             "anthropic/claude-haiku-4.5": (5.0, 25.0),
             "openai/gpt-4o-mini": (0.15, 0.60),
@@ -540,6 +545,7 @@ class BenchmarkEvaluator:
         eval_prompt = EvalPromptBuilder.build_eval_prompt(
             task, generated_output, word_count
         )
+        schema = evaluation_schema(task_type, task.get("subtype"))
 
         cost = None
         try:
@@ -553,6 +559,7 @@ class BenchmarkEvaluator:
                 ],
                 temperature=0.1,
                 max_tokens=2500,  # Prevent truncation of evidence field
+                response_format=structured_response_format("story_bench_evaluation", schema),
             )
 
             response_text = response.choices[0].message.content or ""
@@ -566,7 +573,10 @@ class BenchmarkEvaluator:
                 completion_tokens / 1_000_000
             ) * output_price
 
-            llm_results = extract_json_from_response(response_text)
+            try:
+                llm_results = parse_structured_object(response_text, schema, "evaluator response")
+            except StructuredOutputError:
+                llm_results = None
 
             if llm_results is None:
                 return EvaluationResult(

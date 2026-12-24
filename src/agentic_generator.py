@@ -148,8 +148,8 @@ Your task has TWO PHASES:
 1. DISCOVERY PHASE: Ask YES/NO questions to discover hidden story constraints
 2. GENERATION PHASE: Write the story satisfying all discovered constraints
 
-IMPORTANT:
-- In the discovery phase, output ONLY your question (one at a time)
+Discovery phase rules:
+- Output only your question (one at a time)
 - Questions must be answerable with YES or NO
 - You have a limited number of questions - be strategic
 - After discovery, you'll be told to generate the story
@@ -183,7 +183,7 @@ Your task has MULTIPLE ROUNDS:
 2. FEEDBACK ROUNDS: Receive specific feedback and revise
 
 When revising:
-- Address ALL feedback points
+- Address all feedback points
 - Preserve what was working well
 - Make targeted changes, not complete rewrites
 - Improve overall quality with each iteration"""
@@ -1021,7 +1021,7 @@ class AgenticGenerator:
         total_reasoning_tokens = 0
         total_cost = 0.0
 
-        critic = critic_model or task.get("critic_model", "anthropic/claude-haiku-4.5")
+        critic = critic_model or task.get("critic_model", "anthropic/claude-haiku-5.5")
 
         system_prompt = AgenticPromptBuilder.SYSTEM_PROMPT_CRITIQUE_IMPROVEMENT
 

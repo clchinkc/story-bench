@@ -254,6 +254,13 @@ def test_prompt_carries_exactly_the_tasks_criteria():
         assert invented not in user
 
 
+def test_judge_system_prompt_states_the_schema_without_json_only_forcing():
+    system, _ = ju.judge_prompt(task(), ju.criteria_of(task()), {"1": "first prose", "2": "second prose"})
+    assert "Return one JSON object matching this schema:" in system
+    assert "no prose, no code fence" not in system
+    assert "nothing else — no prose" not in system
+
+
 def test_a_prompt_with_an_invented_criterion_is_refused():
     criteria = ju.criteria_of(task())
     prompt = "\n".join((ju.SECTION.format(ju.CRITERIA_HEADER), "1. literary_quality",

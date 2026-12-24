@@ -14,8 +14,13 @@ from measurement_contract import (require_paid_dispatch, require_qualified_oracl
 
 from agentic_generator import AgenticPromptBuilder
 from llm_client import LLMClient, get_llm_client
+from structured_output import (
+    StructuredOutputError,
+    agentic_schema,
+    parse_structured_object,
+    structured_response_format,
+)
 from utils import (
-    extract_json_from_response,
     generate_id,
     get_timestamp,
     load_config,
@@ -84,9 +89,7 @@ SCORING ANCHORS:
 - 0.6 = Adequate: Meets basic requirements with gaps
 - 0.4 = Weak: Partially meets requirements
 - 0.2 = Poor: Major problems
-- 0.0 = Missing: Complete failure
-
-Respond with valid JSON only."""
+- 0.0 = Missing: Complete failure"""
 
     @classmethod
     def build_constraint_discovery_eval(
@@ -312,7 +315,7 @@ class AgenticEvaluator:
 
     def __init__(
         self,
-        evaluator_model: str = "anthropic/claude-haiku-4.5",
+        evaluator_model: str = "anthropic/claude-haiku-5.5",
         llm_client: LLMClient | None = None,
     ):
         self.llm_client = llm_client or get_llm_client()
@@ -321,6 +324,8 @@ class AgenticEvaluator:
 
     def get_evaluator_pricing(self) -> tuple[float, float]:
         """Get pricing for the evaluator model."""
+        # Legacy approximate table; current 5.5 routes are unqualified and take
+        # their prices from the ledger before any paid dispatch.
         pricing = {
             "anthropic/claude-haiku-4.5": (5.0, 25.0),
             "openai/gpt-4o-mini": (0.15, 0.60),
@@ -398,6 +403,7 @@ class AgenticEvaluator:
                 error=f"Unknown agentic type: {agentic_type}",
             )
 
+        schema = agentic_schema(agentic_type)
         cost = None
         receipt = None
         try:
@@ -413,6 +419,7 @@ class AgenticEvaluator:
                 ],
                 temperature=0.1,
                 max_tokens=2500,  # Prevent truncation of the evidence field
+                response_format=structured_response_format("story_bench_agentic_evaluation", schema),
             )
 
             if not response.success:
@@ -437,7 +444,10 @@ class AgenticEvaluator:
             complete_response(response)
             response_text = response.content
 
-            llm_results = extract_json_from_response(response_text)
+            try:
+                llm_results = parse_structured_object(response_text, schema, "evaluator response")
+            except StructuredOutputError:
+                llm_results = None
 
             if llm_results is None:
                 return AgenticEvaluationResult(

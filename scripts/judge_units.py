@@ -162,8 +162,14 @@ JUDGE_SYSTEM = (
     "You score two submissions against the task's own evaluation criteria, quoted verbatim below. "
     "You must not introduce a criterion of your own: a criterion the task does not state is not "
     "part of this measurement.\n\n"
-    "Reply with exactly one JSON object matching this schema, and nothing else — no prose, no code "
-    "fence:\n")
+    "Return one JSON object matching this schema:\n")
+
+# The parser is the binding contract here: `parse_verdict` validates the reply against the
+# declared VERDICT_SCHEMA. The paid-attempt request path (`provider_attempts.RequestFields`)
+# has no structured-output capability and the retained route evidence does not confirm one,
+# so this instrument still asks the model for the schema in the prompt; switching that
+# transport to route-native structured output is a measured re-baseline step, not a silent
+# default (see docs/rebaseline-2026-12-21.md).
 
 JUDGE_RULES = (
     "\n\nFor each criterion, `basis` names the evidence in that submission first (a short quote "
