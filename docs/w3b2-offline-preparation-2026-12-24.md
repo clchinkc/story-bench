@@ -95,6 +95,12 @@ evidence for a new study.
 
 ## Delivery (D064)
 
-Branch `fix/w3b2-recovery-validation` from `origin/main`; a checked PR is to be
-merged only after its checks pass. Later sections append the actual PR/merge/remote
-head; this paragraph is not a substitute for verifying the remote.
+Branch `fix/w3b2-recovery-validation` from `origin/main` `492747f`; commit
+`e581122249d94a8ba92dd9c25f3dc282cc3366c7` changed the four files above. It was pushed
+and opened as PR [#6](https://github.com/clchinkc/story-bench/pull/6). Both GitHub
+`offline-gate` jobs passed (`validate study manifests offline` and `regression tests
+(offline)`, 9 s and 1 m 32 s), and the PR merged into `main` at
+2026-12-24T11:28:09Z as `80835f20e8ddcba872c39a7b86bb746854880d25`.
+`git ls-remote origin refs/heads/main` matched that merge commit at the time.
+The remote `fix/w3b2-recovery-validation` branch remains at `e581122`. This is
+history, not a substitute for checking the remote.
