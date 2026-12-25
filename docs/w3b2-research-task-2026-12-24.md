@@ -1,4 +1,4 @@
-# W3b2 and later gates — research task ladder (2026-12-24)
+# W3b2 and later gates — research task ladder (2026-12-24; progress notes 2026-12-25)
 
 Owner decision D065 (vault capsule `2026-12-20-claude-api-scan-fixes`) starts a new
 story-bench research task and requires a fresh Traditional-Chinese owner decision at
@@ -8,7 +8,7 @@ it does not alter any gate below.
 
 ## Gate ladder
 
-### 1. W3b2 — genuine route price/ledger/transport qualification (next; unmet)
+### 1. W3b2 — genuine route price/ledger/transport qualification (qualified 2026-12-25 for DeepSeek 1017 only; its 24h window expires 2026-12-26T12:56:29Z)
 
 - Required: an accepted qualification for the genuine routes used by the study,
   including fresh route-specific evidence for enforceable context and input/output
@@ -32,6 +32,16 @@ it does not alter any gate below.
   owner then authorised a bounded probe. Future public catalog refresh, authenticated
   probe, paid request or gate change still requires a fresh Traditional-Chinese owner
   question.
+
+**Re-qualified 2026-12-25 (one route; owner answer R-967/R-968).** The 12-24 window expired at
+`2026-12-25T11:35:41Z`. The owner's 2026-12-25 answers chose: re-qualify **DeepSeek
+1017 only** (public unauthenticated bytes), then send **one** probe with a **US$0.01**
+cap. Result: new base `route-evidence-2026-12-25`, verdict **qualified** (C0–C8 all
+pass, blockers []), independent C8 verifier **PASS** (6/6, 0 findings), 8/8 gates,
+profile written; probe `RECONCILED`, HTTP 200, actual **US$0.000275163** (276 micros)
+of a fresh 10,000-micro ledger (remaining 9,724 micros). Window expires
+`2026-12-26T12:56:29Z`; the other eight roster routes were not refreshed. See
+`docs/w3b2-refresh-probe-2026-12-25.md`.
 
 ### 2. Treatment separability — MET, observed 2026-12-24 (one observation)
 
@@ -77,7 +87,18 @@ gate remains **unmet** and nothing was changed. Numbers, sources and the offline
 re-derivation are in `docs/gates-3-5-status-2026-12-24.md` and
 `scripts/gate_status_report.py --json --offline`.
 
-### 4. Human annotation / calibration — unmet
+**Owner rights decision recorded 2026-12-25 (gate 3 met; vault ruling R-969).** After R-964 (continue the ladder)
+the owner answered the Traditional-Chinese question: **confirm the existing record and
+authorize redistribution of the 36 owner-owned works**. Applied in this repo: those 36
+rights records' `allowed_uses.redistribution` now reads `authorized for redistribution
+within and outside the program — owner decision 2026-12-25 …`, with a dated fact citing
+the decision. Re-derivation: 1,550 records, 0 unresolved refs, 0 status mismatches, 0
+required-field gaps, 0 `redistribution_not_addressed_records`, 36 authorized; status
+`met — owner rights decision recorded 2026-12-25 …`. The 1,514 public-domain records are
+unchanged (observations remain dated 2026-09-27; no re-fetch authorised). See
+`docs/gates-3-5-status-2026-12-25.md`.
+
+### 4. Human annotation / calibration — unmet (material prepared offline 2026-12-25)
 
 No human labels exist. The current proposal is small calibration batches of 24–36
 task clusters across three locales, with 10–15% delayed blinded repeats; only the
@@ -94,12 +115,26 @@ material preparation (recommended), starting rating now, or deferring; it timed 
 with no answer, so the gate remains **unmet** and no labels were written. See
 `docs/gates-3-5-status-2026-12-24.md`.
 
-### 5. Empirical study — not started
+**Owner answer 2026-12-25 (R-970): prepare batch-1 material offline, do not rate yet.**
+`scripts/prepare_annotation_batch1.py --offline --payloads <dir> --out <dir>` re-derives
+24 groups / 36 rows (en 12, zh-Hant 12, zh-Hans 12) and 5 delayed repeats and writes a
+blank intake sheet plus 36 `pkt-*.txt` files outside the repo (session output
+`/private/tmp/w4-annotation-batch1-20261225/`); `tests/test_prepare_annotation_batch1.py`
+5 passed. **0 labels exist** — gate 4 stays unmet until the owner rates. See
+`docs/gates-3-5-status-2026-12-25.md`.
+
+### 5. Empirical study — not started (conditional pilot authorization US$150, 2026-12-25)
 
 The study design, pilot evidence and frozen analysis remain separate from gates 1–4.
 `docs/experiment-contract.md` requires pilot variance/failure/cost evidence before
 freezing sample size; thresholds cannot be relaxed after inspection. No model-backed
 or paid study, no human annotation, and no empirical benefit claim exist.
+
+**Owner answer 2026-12-25 (R-971): conditional pilot authorization, cap US$150, only after gates
+1, 3 and 4 pass.** Nothing dispatched under it; no sample size frozen. An offline draft is
+in `docs/pilot-protocol-draft-2026-12-25.md`. The earlier leftover budget (gate-2
+US$0.5686296; this round's probe ledger US$0.009724) may be used only for that later
+pilot and only under the same condition.
 
 ## How the task proceeds
 
