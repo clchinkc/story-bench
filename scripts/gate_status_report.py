@@ -7,9 +7,10 @@ Every count is re-derived from the files, never copied from a report.
 
     uv run --no-sync --offline python scripts/gate_status_report.py --json
 
-The report is descriptive only. It does not decide any gate: gate 3 needs the
-owner's rights decision, gate 4 needs the owner's own ratings, gate 5 needs both
-and a pilot. Exit 0 always for a successful read; 2 for a missing/offline error.
+The report is descriptive only. It does not decide any gate: gate 3 records the
+owner's 2026-12-25 rights decision, gate 4 needs the owner's own ratings, gate 5
+needs both and a pilot. Exit 0 always for a successful read; 2 for a missing/
+offline error.
 """
 from __future__ import annotations
 
@@ -80,9 +81,19 @@ def gate3(manifest, rights):
     redistribution_unaddressed = sum(
         1 for d in rights.values()
         if "NOT addressed" in d.get("allowed_uses", {}).get("redistribution", ""))
+    redistribution_authorized = sum(
+        1 for d in rights.values()
+        if "owner decision 2026-12-25" in d.get("allowed_uses", {}).get("redistribution", ""))
+    if redistribution_unaddressed:
+        status = "unmet — needs an owner rights decision"
+    elif redistribution_authorized:
+        status = ("met — owner rights decision recorded 2026-12-25 "
+                  "(confirms the record; redistribution authorized)")
+    else:
+        status = "unmet — no owner rights decision recorded"
     return {
         "gate": 3,
-        "status": "unmet — needs an owner rights decision",
+        "status": status,
         "manifest_items": len(items),
         "rights_records": len(rights),
         "rights_refs_unresolved": len(missing_ref),
@@ -91,6 +102,7 @@ def gate3(manifest, rights):
         "provider_counts": dict(providers),
         "required_field_gaps": dict(missing_fields),
         "redistribution_not_addressed_records": redistribution_unaddressed,
+        "redistribution_authorized_by_owner_2026_12_25": redistribution_authorized,
         "records_with_sha256_content_digest": sum(
             1 for d in rights.values()
             if str((d.get("content") or {}).get("content_digest", "")).startswith("sha256:")),
@@ -108,7 +120,8 @@ def gate4(packets):
         "packets_with_label": labeled,
         "packets_with_confidence": conf,
         "all_labels_blank": labeled == 0,
-        "note": "Only the owner rates; the batch proposal is 24-36 task clusters with delayed blinded repeats.",
+        "note": ("Only the owner rates; the batch proposal is 24-36 task clusters with delayed blinded repeats. "
+                 "Batch-1 material is prepared offline outside the repo (scripts/prepare_annotation_batch1.py) and carries no labels."),
     }
 
 
@@ -141,7 +154,8 @@ def gate5():
     return {
         "gate": 5,
         "status": "not started",
-        "note": "Requires gates 1-4, pilot variance/failure/cost evidence, and a frozen analysis; no paid study exists.",
+        "note": ("Requires gates 1-4, pilot variance/failure/cost evidence, and a frozen analysis; no paid study exists. "
+                 "Owner 2026-12-25: conditional pilot authorization, cap US$150, only after gates 1, 3 and 4 pass."),
     }
 
 

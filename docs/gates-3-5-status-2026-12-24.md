@@ -1,6 +1,11 @@
 # Gates 3–5 evidence status and owner-question timeout — 2026-12-24 (late night)
 
-Status: gates 3–5 remain **unmet / not started**. After the gate-2 result (D071)
+> **Superseded in part, 2026-12-25.** After the owner's 2026-12-25 answers, gate 3 is met and
+> gate 4 material was prepared offline; gate 4 is still unmet (0 labels) and gate 5 is not
+> started. See `docs/gates-3-5-status-2026-12-25.md`. The 2026-12-24 snapshot below is kept
+> as history.
+
+Status: gates 3–5 remain **unmet / not started** (state as of 2026-12-24). After the gate-2 result (D071)
 the ladder's next gate is gate 3 (author rights). The evidence was assembled
 offline and a Traditional-Chinese owner question was put through the
 owner-question tool naming what the evidence is and what only the owner can

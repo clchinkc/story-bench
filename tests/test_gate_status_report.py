@@ -22,7 +22,9 @@ def test_report_counts_agree_with_corpus_files():
     assert g3["rights_refs_unresolved"] == 0
     assert g3["rights_status_mismatches"] == 0
     assert g3["required_field_gaps"] == {}
-    assert g3["redistribution_not_addressed_records"] == 36
+    assert g3["redistribution_not_addressed_records"] == 0
+    assert g3["redistribution_authorized_by_owner_2026_12_25"] == 36
+    assert g3["status"].startswith("met — owner rights decision recorded 2026-12-25")
     assert g3["records_with_sha256_content_digest"] == 1550
     assert g4["packets"] == 1550 and g4["packets_with_label"] == 0
     assert g4["all_labels_blank"] is True
