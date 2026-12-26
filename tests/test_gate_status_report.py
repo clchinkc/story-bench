@@ -28,6 +28,11 @@ def test_report_counts_agree_with_corpus_files():
     assert g3["records_with_sha256_content_digest"] == 1550
     assert g4["packets"] == 1550 and g4["packets_with_label"] == 0
     assert g4["all_labels_blank"] is True
+    assert "R-980" in g4["annotation_target"] and "classic-packet batch 1" in g4["annotation_target"]
+    g5 = rep["gates"][2]
+    assert g5["status"] == "not started"
+    assert "R-983" in g5["pilot_scope"] and "DeepSeek 1017 only" in g5["pilot_scope"]
+    assert "R-971" in g5["note"] and "nothing was dispatched" in g5["note"]
     assert rep["gate4_batch1"]["batch1_groups"] == 24
     assert rep["gate4_batch1"]["batch1_rows"] == 36
     assert rep["gate4_batch1"]["delayed_repeat_rows"] == 5

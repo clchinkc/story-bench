@@ -1,5 +1,11 @@
 # Gates 3–5 after the owner's 2026-12-25 decisions — status and evidence
 
+> **Superseded in part, 2026-12-26.** On 2026-12-26 the owner chose the classic-packet batch 1 as
+> the Gate 4 target (R-980), re-qualified DeepSeek 1017 only on a fresh base with one capped probe
+> (R-981/R-982; actual US$0.000427263), and chose a reduced DeepSeek-1017-only pilot (R-983).
+> Gate 4 is still unmet (0 labels). See `docs/gates-3-5-status-2026-12-26.md` and
+> `docs/w3b2-refresh-probe-2026-12-26.md`. The 2026-12-25 snapshot below is kept as history.
+
 Owner rulings came through the Traditional-Chinese question tool on **2026-12-25** (six answers at
 once). This note records what changed and what is still missing. Gates are still NOT all met:
 gate 3 is met by the owner's recorded decision; gate 4 is still unmet (0 human labels; material

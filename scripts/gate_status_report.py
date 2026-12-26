@@ -120,8 +120,11 @@ def gate4(packets):
         "packets_with_label": labeled,
         "packets_with_confidence": conf,
         "all_labels_blank": labeled == 0,
+        "annotation_target": "classic-packet batch 1 (24 groups / 36 rows, 5 delayed repeats) — owner decision 2026-12-26 (vault ruling R-980)",
         "note": ("Only the owner rates; the batch proposal is 24-36 task clusters with delayed blinded repeats. "
-                 "Batch-1 material is prepared offline outside the repo (scripts/prepare_annotation_batch1.py) and carries no labels."),
+                 "Batch-1 material is prepared offline outside the repo (scripts/prepare_annotation_batch1.py) and carries no labels. "
+                 "Owner 2026-12-26 (R-980): rate the prepared classic-packet batch 1. Two rating asks that day yielded no rating "
+                 "(one timed out, four short rows were skipped), so 0 labels exist and the gate is unmet."),
     }
 
 
@@ -154,8 +157,11 @@ def gate5():
     return {
         "gate": 5,
         "status": "not started",
+        "pilot_scope": "reduced pilot on DeepSeek 1017 only — owner decision 2026-12-26 (vault ruling R-983); no reduced design declared and nothing dispatched",
         "note": ("Requires gates 1-4, pilot variance/failure/cost evidence, and a frozen analysis; no paid study exists. "
-                 "Owner 2026-12-25: conditional pilot authorization, cap US$150, only after gates 1, 3 and 4 pass."),
+                 "Owner 2026-12-25 (R-971): conditional pilot authorization, cap US$150, only after gates 1, 3 and 4 pass. "
+                 "Owner 2026-12-26 (R-983): only a reduced pilot on DeepSeek 1017, departing from the frozen 9-route pilot_run design; "
+                 "gate 4 is unmet (0 labels), so nothing was dispatched and no sample size was frozen."),
     }
 
 
