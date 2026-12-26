@@ -1,4 +1,4 @@
-# W3b2 and later gates — research task ladder (2026-12-24; progress notes 2026-12-25)
+# W3b2 and later gates — research task ladder (2026-12-24; progress notes 2026-12-25, 2026-12-26)
 
 Owner decision D065 (vault capsule `2026-12-20-claude-api-scan-fixes`) starts a new
 story-bench research task and requires a fresh Traditional-Chinese owner decision at
@@ -8,7 +8,7 @@ it does not alter any gate below.
 
 ## Gate ladder
 
-### 1. W3b2 — genuine route price/ledger/transport qualification (qualified 2026-12-25 for DeepSeek 1017 only; its 24h window expires 2026-12-26T12:56:29Z)
+### 1. W3b2 — genuine route price/ledger/transport qualification (re-qualified 2026-12-26 for DeepSeek 1017 only; its 24h window expires 2026-12-27T01:37:57Z)
 
 - Required: an accepted qualification for the genuine routes used by the study,
   including fresh route-specific evidence for enforceable context and input/output
@@ -42,6 +42,17 @@ profile written; probe `RECONCILED`, HTTP 200, actual **US$0.000275163** (276 mi
 of a fresh 10,000-micro ledger (remaining 9,724 micros). Window expires
 `2026-12-26T12:56:29Z`; the other eight roster routes were not refreshed. See
 `docs/w3b2-refresh-probe-2026-12-25.md`.
+
+**Re-qualified 2026-12-26 (one route; owner answers R-981/R-982, both option B).** The 12-25
+window expired at `2026-12-26T12:56:29Z`. Owner chose: re-qualify **DeepSeek 1017 only** from
+public unauthenticated bytes, then **one** probe, cap **US$0.01**. Result: new base
+`route-evidence-2026-12-26` (fetched `2026-12-26T02:37:28Z`; endpoint payload 57 endpoints, was 59),
+verdict **qualified** (C0–C8 pass, blockers []), independent C8 verifier **PASS**
+(`2026-12-26T02:41:28Z`, 6/6 checks, 0 findings, 8 limits), 8/8 gates, profile written; record
+window `2026-12-26T02:37:57+00:00` → `2026-12-27T01:37:57+00:00`; probe
+`deepseek_deepseek-v4.1-flash-1017:w3b2-probe-20261226-u0:A:06b8bb22` RECONCILED, HTTP 200,
+actual **US$0.000427263** (428 micros) of a fresh 10,000-micro ledger (remaining 9,572 micros).
+Other eight routes not refreshed. See `docs/w3b2-refresh-probe-2026-12-26.md`.
 
 ### 2. Treatment separability — MET, observed 2026-12-24 (one observation)
 
@@ -98,7 +109,7 @@ required-field gaps, 0 `redistribution_not_addressed_records`, 36 authorized; st
 unchanged (observations remain dated 2026-09-27; no re-fetch authorised). See
 `docs/gates-3-5-status-2026-12-25.md`.
 
-### 4. Human annotation / calibration — unmet (material prepared offline 2026-12-25)
+### 4. Human annotation / calibration — unmet (0 labels; batch-1 material prepared offline 2026-12-25; target chosen 2026-12-26)
 
 No human labels exist. The current proposal is small calibration batches of 24–36
 task clusters across three locales, with 10–15% delayed blinded repeats; only the
@@ -123,6 +134,17 @@ blank intake sheet plus 36 `pkt-*.txt` files outside the repo (session output
 5 passed. **0 labels exist** — gate 4 stays unmet until the owner rates. See
 `docs/gates-3-5-status-2026-12-25.md`.
 
+**Owner answer 2026-12-26 (R-980, option A): rate the prepared classic-packet batch 1** (24 groups
+/ 36 rows, 5 delayed repeats) as the Gate 4 target. This supersedes D012R-R4 only as the
+annotation target. The owner was then asked, through the Traditional-Chinese question tool, to
+rate row `pkt-56aead17256b` (en, full text shown) and later four short rows
+(`pkt-df6b71a61348`, `pkt-5769b509cefd`, `pkt-c306aa7c6c96`, `pkt-4bb78cec1271`) in one call. The
+first ask timed out with no answer; the second returned empty selections (skipped) for all four.
+No verdict was given, so **no label, confidence, cannot_assess or note was written**; the other
+32 rows were never put. `scripts/gate_status_report.py --offline`: 0 packets with label; gate 4
+stays unmet. The owner can resume the prepared batch when ready. See
+`docs/gates-3-5-status-2026-12-26.md`.
+
 ### 5. Empirical study — not started (conditional pilot authorization US$150, 2026-12-25)
 
 The study design, pilot evidence and frozen analysis remain separate from gates 1–4.
@@ -135,6 +157,18 @@ or paid study, no human annotation, and no empirical benefit claim exist.
 in `docs/pilot-protocol-draft-2026-12-25.md`. The earlier leftover budget (gate-2
 US$0.5686296; this round's probe ledger US$0.009724) may be used only for that later
 pilot and only under the same condition.
+
+**Owner answer 2026-12-26 (R-983, option B): only a reduced pilot on DeepSeek 1017.** This
+departs from the frozen 9-route `pilot_run` design, so any reduced design must be declared
+explicitly before dispatch; R-971's conditions still stand (gates 1, 3 and 4 pass; conservative
+quote and ledger reservation; cap US$150). **Gate 4 is unmet (0 labels), so nothing was
+dispatched under R-983, no ledger was opened for it, no sample size was frozen.** Offline, the
+frozen `pilot_run` design over the new base was measured at 432 arm-runs (9 routes × 2 arms × 24
+units/model); restricted to one model it is 48 arm-runs (24 units × 2 arms A/D; 6 families; 3
+locales × 2 clusters × 4 units; digest `dace6e38…`), materialised at
+`/private/tmp/pilot-assignment-deepseek-1226.json`. `pilot_run.py --dry-run` was not run. The
+9,572 micros left on this round's probe ledger is not named by R-972 and is not released for
+reuse. See `docs/gates-3-5-status-2026-12-26.md`.
 
 ## How the task proceeds
 

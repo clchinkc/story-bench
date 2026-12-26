@@ -1,5 +1,9 @@
 # W3b2 refresh and one DeepSeek probe — 2026-12-25
 
+> **Superseded, 2026-12-26.** The 2026-12-25 base expired at `2026-12-26T12:56:29Z`; the owner
+> re-qualified DeepSeek 1017 only on a fresh base and sent one capped probe (R-981/R-982). See
+> `docs/w3b2-refresh-probe-2026-12-26.md`. The 2026-12-25 record below is kept as history.
+
 Status: after the owner's 2026-12-25 Traditional-Chinese answers (AskUserQuestion; vault rulings R-967/R-968), **one route**
 (`deepseek/deepseek-v4.1-flash-1017`) was re-qualified on a fresh, independently reviewed base and
 **exactly one** bounded provider probe was sent with a **US$0.01** ledger cap. This is route-level
